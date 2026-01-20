@@ -1,0 +1,11 @@
+org.sonatype.sisu.siesta.server.internal.ComponentDiscoveryReporterImpl
+org.sonatype.sisu.siesta.server.internal.mappers.BadRequestExceptionMapper
+org.sonatype.sisu.siesta.server.internal.mappers.InvalidObjectExceptionMapper
+org.sonatype.sisu.siesta.server.internal.mappers.ConstraintViolationExceptionMapper
+org.sonatype.sisu.siesta.server.internal.mappers.WebApplicationMessageExceptionMapper
+org.sonatype.sisu.siesta.server.internal.jersey.JerseyContainer
+org.sonatype.sisu.siesta.server.internal.mappers.ObjectNotFoundExceptionMapper
+org.sonatype.sisu.siesta.server.internal.mappers.ValidationErrorsExceptionMapper
+org.sonatype.sisu.siesta.server.internal.mappers.ThrowableExceptionMapper
+org.sonatype.sisu.siesta.server.internal.jersey.SisuComponentProviderFactory
+org.sonatype.sisu.siesta.server.internal.mappers.WebApplicationExceptionMapper

@@ -1,0 +1,52 @@
+# Nexus Syncer Plugin Configuration
+# Place this file at: $NEXUS_HOME/sonatype-work/nexus/conf/syncer-config.yaml
+
+syncer:
+  # Source Nexus 2 configuration
+  source:
+    url: http://hangzhou-nexus:8081/nexus
+    # Repositories to sync (from Nexus 2 hosted repos)
+    repositories:
+      - releases
+      - snapshots
+      - thirdparty
+
+  # Target Nexus 3 instances
+  targets:
+    - name: singapore
+      url: http://singapore-nexus3:8081
+      username: sync-user
+      password: ${env:SYNC_PASSWORD}  # Use environment variable
+      format: maven2
+      
+      # Explicit repository mapping: source repo -> target repo
+      # Only mapped repositories will be synced to this target
+      repositoryMapping:
+        releases: maven-releases      # Nexus 2 releases -> Nexus 3 maven-releases
+        snapshots: maven-snapshots    # Nexus 2 snapshots -> Nexus 3 maven-snapshots
+        thirdparty: maven-thirdparty  # Nexus 2 thirdparty -> Nexus 3 maven-thirdparty
+
+  # Worker configuration
+  worker:
+    threads: 4                        # Number of sync threads
+    maxRetries: 5                     # Max retry attempts per artifact
+    retryBackoffMs: 1000              # Base backoff time (exponential)
+    pollIntervalMs: 100               # Queue poll interval
+
+  # Queue persistence
+  queue:
+    type: sqlite
+    dbPath: ${nexus.work}/db/syncer-queue.db
+
+  # Database maintenance configuration
+  maintenance:
+    enabled: true                       # Enable automatic maintenance
+    dlqRetentionDays: 60                # Keep DLQ records for 60 days
+    vacuumIntervalDays: 7               # Run VACUUM weekly
+    maxDatabaseSizeMB: 500              # Log warning if DB exceeds this size
+
+  # Health check endpoint
+  health:
+    enabled: true
+    endpoint: /service/local/syncer/health
+

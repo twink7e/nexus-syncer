@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nexus Syncer Monitor</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            min-height: 100vh;
+            color: #e0e0e0;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+        }
+        
+        h1 {
+            text-align: center;
+            color: #00d9ff;
+            margin-bottom: 30px;
+            font-size: 2em;
+            text-shadow: 0 0 20px rgba(0, 217, 255, 0.3);
+        }
+        
+        .status-card {
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(10px);
+            border-radius: 16px;
+            padding: 24px;
+            margin-bottom: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .progress-section {
+            margin-bottom: 30px;
+        }
+        
+        .progress-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+        
+        .progress-title {
+            font-size: 1.2em;
+            color: #00d9ff;
+        }
+        
+        .progress-percentage {
+            font-size: 2em;
+            font-weight: bold;
+            color: #4ade80;
+        }
+        
+        .progress-bar {
+            height: 24px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            overflow: hidden;
+            position: relative;
+        }
+        
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #00d9ff, #4ade80);
+            border-radius: 12px;
+            transition: width 0.5s ease;
+            position: relative;
+        }
+        
+        .progress-fill::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.3), transparent);
+            animation: shimmer 2s infinite;
+        }
+        
+        @keyframes shimmer {
+            0% { transform: translateX(-100%); }
+            100% { transform: translateX(100%); }
+        }
+        
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 16px;
+            margin-bottom: 20px;
+        }
+        
+        .stat-box {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 12px;
+            padding: 16px;
+            text-align: center;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .stat-value {
+            font-size: 2em;
+            font-weight: bold;
+            margin-bottom: 4px;
+        }
+        
+        .stat-label {
+            font-size: 0.85em;
+            color: #888;
+            text-transform: uppercase;
+        }
+        
+        .pending { color: #fbbf24; }
+        .processing { color: #60a5fa; }
+        .completed { color: #4ade80; }
+        .failed { color: #f87171; }
+        .dlq { color: #a78bfa; }
+        
+        .task-list {
+            margin-top: 20px;
+        }
+        
+        .task-list h3 {
+            color: #00d9ff;
+            margin-bottom: 12px;
+            font-size: 1em;
+        }
+        
+        .task-item {
+            background: rgba(255, 255, 255, 0.03);
+            border-radius: 8px;
+            padding: 12px;
+            margin-bottom: 8px;
+            font-family: monospace;
+            font-size: 0.85em;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .task-path {
+            color: #aaa;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            max-width: 70%;
+        }
+        
+        .task-status {
+            padding: 4px 10px;
+            border-radius: 20px;
+            font-size: 0.75em;
+            text-transform: uppercase;
+        }
+        
+        .status-pending { background: rgba(251, 191, 36, 0.2); color: #fbbf24; }
+        .status-processing { background: rgba(96, 165, 250, 0.2); color: #60a5fa; }
+        .status-error { background: rgba(248, 113, 113, 0.2); color: #f87171; }
+        
+        .refresh-info {
+            text-align: center;
+            color: #666;
+            font-size: 0.85em;
+            margin-top: 20px;
+        }
+        
+        .controls {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            justify-content: center;
+        }
+        
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 0.9em;
+            transition: all 0.2s;
+        }
+        
+        .btn-primary {
+            background: linear-gradient(90deg, #00d9ff, #4ade80);
+            color: #000;
+        }
+        
+        .btn-secondary {
+            background: rgba(255, 255, 255, 0.1);
+            color: #fff;
+        }
+        
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 15px rgba(0, 217, 255, 0.3);
+        }
+        
+        .rate-display {
+            text-align: center;
+            padding: 10px;
+            font-size: 0.9em;
+            color: #888;
+        }
+        
+        .rate-value {
+            color: #4ade80;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔄 Nexus Syncer Monitor</h1>
+        
+        <div class="controls">
+            <input type="text" id="dbPath" placeholder="SQLite DB Path" 
+                   value="/tmp/syncer-queue.db" 
+                   style="padding: 10px; border-radius: 8px; border: 1px solid #444; background: #1a1a2e; color: #fff; width: 300px;">
+            <button class="btn btn-primary" onclick="startMonitoring()">开始监控</button>
+            <button class="btn btn-secondary" onclick="stopMonitoring()">停止</button>
+        </div>
+        
+        <div class="status-card">
+            <div class="progress-section">
+                <div class="progress-header">
+                    <span class="progress-title">同步进度</span>
+                    <span class="progress-percentage" id="progressPercent">0%</span>
+                </div>
+                <div class="progress-bar">
+                    <div class="progress-fill" id="progressFill" style="width: 0%"></div>
+                </div>
+            </div>
+            
+            <div class="stats-grid">
+                <div class="stat-box">
+                    <div class="stat-value pending" id="pendingCount">0</div>
+                    <div class="stat-label">待处理</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-value processing" id="processingCount">0</div>
+                    <div class="stat-label">处理中</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-value completed" id="completedCount">0</div>
+                    <div class="stat-label">已完成</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-value failed" id="failedCount">0</div>
+                    <div class="stat-label">失败</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-value dlq" id="dlqCount">0</div>
+                    <div class="stat-label">死信队列</div>
+                </div>
+            </div>
+            
+            <div class="rate-display">
+                处理速率: <span class="rate-value" id="rateValue">0</span> 个/分钟
+                | 预计剩余时间: <span class="rate-value" id="etaValue">--</span>
+            </div>
+        </div>
+        
+        <div class="status-card task-list">
+            <h3>📋 当前处理中的任务</h3>
+            <div id="processingTasks">
+                <div class="task-item">
+                    <span class="task-path">等待数据...</span>
+                </div>
+            </div>
+        </div>
+        
+        <div class="status-card task-list">
+            <h3>⏳ 待处理队列 (前5个)</h3>
+            <div id="pendingTasks">
+                <div class="task-item">
+                    <span class="task-path">等待数据...</span>
+                </div>
+            </div>
+        </div>
+        
+        <div class="refresh-info" id="refreshInfo">
+            上次更新: --
+        </div>
+    </div>
+    
+    <script>
+        let monitoringInterval = null;
+        let totalTasks = 0;
+        let lastPending = 0;
+        let processedPerMinute = [];
+        
+        // Simulated data for demo (replace with actual API calls)
+        function fetchStats() {
+            // In production, this would call an API endpoint
+            // For now, simulate reading from a status file or API
+            
+            // Demo data - replace this with actual fetch
+            return {
+                pending: Math.max(0, lastPending - Math.floor(Math.random() * 3)),
+                processing: Math.floor(Math.random() * 4),
+                completed: totalTasks - (lastPending || totalTasks),
+                failed: Math.floor(Math.random() * 2),
+                dlq: 0,
+                tasks: [
+                    { path: '/com/example/lib/1.0.0/lib-1.0.0.jar', status: 'processing' },
+                    { path: '/com/example/core/2.0.0/core-2.0.0.jar', status: 'pending' },
+                    { path: '/com/example/api/3.0.0/api-3.0.0.jar', status: 'pending' },
+                ]
+            };
+        }
+        
+        function updateUI(stats) {
+            // Update counts
+            document.getElementById('pendingCount').textContent = stats.pending;
+            document.getElementById('processingCount').textContent = stats.processing;
+            document.getElementById('completedCount').textContent = stats.completed;
+            document.getElementById('failedCount').textContent = stats.failed;
+            document.getElementById('dlqCount').textContent = stats.dlq;
+            
+            // Calculate progress
+            const total = stats.pending + stats.processing + stats.completed;
+            const progress = total > 0 ? (stats.completed / total * 100) : 0;
+            
+            document.getElementById('progressPercent').textContent = progress.toFixed(1) + '%';
+            document.getElementById('progressFill').style.width = progress + '%';
+            
+            // Calculate rate
+            const processedNow = stats.completed;
+            processedPerMinute.push(processedNow);
+            if (processedPerMinute.length > 12) processedPerMinute.shift(); // Keep last minute (5s intervals)
+            
+            const rate = processedPerMinute.length > 1 
+                ? (processedPerMinute[processedPerMinute.length - 1] - processedPerMinute[0]) / (processedPerMinute.length * 5) * 60
+                : 0;
+            
+            document.getElementById('rateValue').textContent = rate.toFixed(1);
+            
+            // ETA
+            if (rate > 0 && stats.pending > 0) {
+                const etaMinutes = stats.pending / rate;
+                if (etaMinutes < 60) {
+                    document.getElementById('etaValue').textContent = etaMinutes.toFixed(0) + ' 分钟';
+                } else {
+                    document.getElementById('etaValue').textContent = (etaMinutes / 60).toFixed(1) + ' 小时';
+                }
+            } else {
+                document.getElementById('etaValue').textContent = '--';
+            }
+            
+            // Update task lists
+            updateTaskList('processingTasks', stats.tasks.filter(t => t.status === 'processing'));
+            updateTaskList('pendingTasks', stats.tasks.filter(t => t.status === 'pending').slice(0, 5));
+            
+            // Update timestamp
+            document.getElementById('refreshInfo').textContent = 
+                '上次更新: ' + new Date().toLocaleTimeString('zh-CN');
+            
+            lastPending = stats.pending;
+        }
+        
+        function updateTaskList(containerId, tasks) {
+            const container = document.getElementById(containerId);
+            if (tasks.length === 0) {
+                container.innerHTML = '<div class="task-item"><span class="task-path">无任务</span></div>';
+                return;
+            }
+            
+            container.innerHTML = tasks.map(task => `
+                <div class="task-item">
+                    <span class="task-path">${task.path}</span>
+                    <span class="task-status status-${task.status}">${task.status}</span>
+                </div>
+            `).join('');
+        }
+        
+        function startMonitoring() {
+            if (monitoringInterval) return;
+            
+            totalTasks = 100; // Demo: set initial total
+            lastPending = 100;
+            processedPerMinute = [];
+            
+            monitoringInterval = setInterval(() => {
+                const stats = fetchStats();
+                updateUI(stats);
+            }, 2000);
+            
+            // Initial fetch
+            const stats = fetchStats();
+            updateUI(stats);
+        }
+        
+        function stopMonitoring() {
+            if (monitoringInterval) {
+                clearInterval(monitoringInterval);
+                monitoringInterval = null;
+            }
+        }
+        
+        // Auto-start
+        startMonitoring();
+    </script>
+</body>
+</html>

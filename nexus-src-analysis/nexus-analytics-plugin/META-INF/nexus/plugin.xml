@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<plugin>
+  <modelVersion>1.1.0</modelVersion>
+  <groupId>com.sonatype.nexus.plugins</groupId>
+  <artifactId>nexus-analytics-plugin</artifactId>
+  <version>2.14.15-01</version>
+  <name>Nexus Analytics Plugin</name>
+  <description>Provides support for collecting analytics data</description>
+  <pluginSite>http://links.sonatype.com/products/nexus/pro/home</pluginSite>
+  <applicationId>nexus</applicationId>
+  <scmUri>scm:git:git@github.com:sonatype/nexus2-internal.git/nexus-private/nexuspro-plugins/nexuspro-plugins-internal/nexus-analytics-plugin</scmUri>
+  <scmVersion>68bc0271bf58b1bcd452d85022a385cfca949727</scmVersion>
+  <licenses>
+    <license>
+      <type>Sonatype Proprietary</type>
+      <url>http://links.sonatype.com/products/corp/pom/eula</url>
+    </license>
+  </licenses>
+  <classpathDependencies>
+    <classpathDependency>
+      <groupId>com.sonatype.analytics</groupId>
+      <artifactId>analytics-client</artifactId>
+      <version>1.0.0</version>
+      <type>jar</type>
+    </classpathDependency>
+  </classpathDependencies>
+  <pluginDependencies>
+    <pluginDependency>
+      <groupId>org.sonatype.nexus.plugins</groupId>
+      <artifactId>nexus-siesta-plugin</artifactId>
+      <version>2.14.15-01</version>
+    </pluginDependency>
+    <pluginDependency>
+      <groupId>org.sonatype.nexus.plugins</groupId>
+      <artifactId>nexus-ui-extjs3-plugin</artifactId>
+      <version>2.14.15-01</version>
+    </pluginDependency>
+    <pluginDependency>
+      <groupId>org.sonatype.nexus.plugins</groupId>
+      <artifactId>nexus-kazuki-plugin</artifactId>
+      <version>2.14.15-01</version>
+    </pluginDependency>
+    <pluginDependency>
+      <groupId>org.sonatype.nexus.plugins</groupId>
+      <artifactId>nexus-wonderland-plugin</artifactId>
+      <version>2.14.15-01</version>
+    </pluginDependency>
+    <pluginDependency>
+      <groupId>org.sonatype.nexus.plugins</groupId>
+      <artifactId>nexus-groovy-plugin</artifactId>
+      <version>2.14.15-01</version>
+    </pluginDependency>
+    <pluginDependency>
+      <groupId>org.sonatype.nexus.plugins</groupId>
+      <artifactId>nexus-crypto-plugin</artifactId>
+      <version>2.14.15-01</version>
+    </pluginDependency>
+    <pluginDependency>
+      <groupId>org.sonatype.nexus.plugins</groupId>
+      <artifactId>nexus-capabilities-plugin</artifactId>
+      <version>2.14.15-01</version>
+    </pluginDependency>
+  </pluginDependencies>
+</plugin>

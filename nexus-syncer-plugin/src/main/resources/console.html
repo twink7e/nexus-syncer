@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nexus Syncer Console</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            min-height: 100vh;
+            color: #e0e0e0;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+        }
+
+        h1 {
+            text-align: center;
+            color: #00d9ff;
+            margin-bottom: 30px;
+            font-size: 2em;
+            text-shadow: 0 0 20px rgba(0, 217, 255, 0.3);
+        }
+
+        .card {
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(10px);
+            border-radius: 16px;
+            padding: 24px;
+            margin-bottom: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .progress-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+
+        .progress-title {
+            font-size: 1.2em;
+            color: #00d9ff;
+        }
+
+        .progress-percentage {
+            font-size: 2.5em;
+            font-weight: bold;
+            color: #4ade80;
+        }
+
+        .progress-bar {
+            height: 24px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #00d9ff, #4ade80);
+            border-radius: 12px;
+            transition: width 0.5s ease;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 16px;
+            margin: 20px 0;
+        }
+
+        .stat-box {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 12px;
+            padding: 16px;
+            text-align: center;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .stat-value {
+            font-size: 2em;
+            font-weight: bold;
+            margin-bottom: 4px;
+        }
+
+        .stat-label {
+            font-size: 0.85em;
+            color: #888;
+            text-transform: uppercase;
+        }
+
+        .pending {
+            color: #fbbf24;
+        }
+
+        .processing {
+            color: #60a5fa;
+        }
+
+        .completed {
+            color: #4ade80;
+        }
+
+        .failed {
+            color: #f87171;
+        }
+
+        .dlq {
+            color: #a78bfa;
+        }
+
+        .rate-display {
+            text-align: center;
+            padding: 10px;
+            font-size: 0.9em;
+            color: #888;
+        }
+
+        .rate-value {
+            color: #4ade80;
+            font-weight: bold;
+        }
+
+        h3 {
+            color: #00d9ff;
+            margin-bottom: 15px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 10px;
+        }
+
+        th,
+        td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        th {
+            color: #888;
+            font-weight: normal;
+            font-size: 0.85em;
+            text-transform: uppercase;
+        }
+
+        tr:hover {
+            background: rgba(255, 255, 255, 0.03);
+        }
+
+        .path-cell {
+            font-family: monospace;
+            font-size: 0.85em;
+            max-width: 400px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .error-cell {
+            color: #f87171;
+            font-size: 0.85em;
+            max-width: 200px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .btn {
+            padding: 8px 16px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.85em;
+            transition: all 0.2s;
+            margin-right: 5px;
+        }
+
+        .btn-primary {
+            background: linear-gradient(90deg, #00d9ff, #4ade80);
+            color: #000;
+        }
+
+        .btn-danger {
+            background: rgba(248, 113, 113, 0.2);
+            color: #f87171;
+            border: 1px solid rgba(248, 113, 113, 0.3);
+        }
+
+        .btn-small {
+            padding: 5px 10px;
+            font-size: 0.8em;
+        }
+
+        .btn:hover {
+            transform: translateY(-1px);
+            opacity: 0.9;
+        }
+
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 40px;
+            color: #666;
+        }
+
+        .refresh-info {
+            text-align: center;
+            color: #666;
+            font-size: 0.85em;
+            margin-top: 20px;
+        }
+
+        .status-badge {
+            padding: 3px 8px;
+            border-radius: 12px;
+            font-size: 0.75em;
+            text-transform: uppercase;
+        }
+
+        .status-syncing {
+            background: rgba(96, 165, 250, 0.2);
+            color: #60a5fa;
+        }
+
+        .status-idle {
+            background: rgba(74, 222, 128, 0.2);
+            color: #4ade80;
+        }
+
+        @keyframes pulse {
+
+            0%,
+            100% {
+                opacity: 1;
+            }
+
+            50% {
+                opacity: 0.5;
+            }
+        }
+
+        .syncing .progress-fill {
+            animation: pulse 2s infinite;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <h1>🔄 Nexus Syncer Console</h1>
+
+        <div class="card">
+            <div class="progress-header">
+                <span class="progress-title">同步进度 <span id="statusBadge"
+                        class="status-badge status-idle">空闲</span></span>
+                <span class="progress-percentage" id="progressPercent">0%</span>
+            </div>
+            <div class="progress-bar" id="progressContainer">
+                <div class="progress-fill" id="progressFill" style="width: 0%"></div>
+            </div>
+
+            <div class="stats-grid">
+                <div class="stat-box">
+                    <div class="stat-value pending" id="pending">-</div>
+                    <div class="stat-label">待处理</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-value processing" id="processing">-</div>
+                    <div class="stat-label">处理中</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-value completed" id="completed">-</div>
+                    <div class="stat-label">已完成</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-value failed" id="failed">-</div>
+                    <div class="stat-label">失败</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-value dlq" id="dlq">-</div>
+                    <div class="stat-label">死信队列</div>
+                </div>
+            </div>
+
+            <div class="rate-display">
+                处理速率: <span class="rate-value" id="rate">-</span> 个/分钟
+                &nbsp;|&nbsp; 预计剩余: <span class="rate-value" id="eta">-</span>
+            </div>
+        </div>
+
+        <div class="card">
+            <h3>
+                ⚠️ 失败任务 (DLQ)
+                <span>
+                    <button class="btn btn-primary btn-small" onclick="retryAll()" id="retryAllBtn">全部重推</button>
+                    <button class="btn btn-danger btn-small" onclick="clearDlq()" id="clearBtn">清空</button>
+                </span>
+            </h3>
+            <div id="dlqContent">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>仓库</th>
+                            <th>路径</th>
+                            <th>错误信息</th>
+                            <th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="dlqTable">
+                        <tr>
+                            <td colspan="5" class="empty-state">加载中...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="refresh-info" id="refreshInfo">
+            自动刷新中... 上次更新: --
+        </div>
+    </div>
+
+    <script>
+        // API base URL - relative to current page
+        const BASE_URL = './';
+
+        // Fetch status
+        async function fetchStatus() {
+            try {
+                const res = await fetch(BASE_URL + 'status');
+                if (!res.ok) throw new Error('API error');
+                const data = await res.json();
+
+                document.getElementById('pending').textContent = data.pending || 0;
+                document.getElementById('processing').textContent = data.processing || 0;
+                document.getElementById('completed').textContent = data.totalSynced || 0;
+                document.getElementById('failed').textContent = data.totalFailed || 0;
+                document.getElementById('dlq').textContent = data.dlq || 0;
+
+                const progress = data.progress || 0;
+                document.getElementById('progressPercent').textContent = progress.toFixed(1) + '%';
+                document.getElementById('progressFill').style.width = progress + '%';
+
+                document.getElementById('rate').textContent = data.ratePerMinute || '-';
+                document.getElementById('eta').textContent = data.etaMinutes ? data.etaMinutes + ' 分钟' : '-';
+
+                const statusBadge = document.getElementById('statusBadge');
+                const progressContainer = document.getElementById('progressContainer');
+                if (data.status === 'syncing') {
+                    statusBadge.textContent = '同步中';
+                    statusBadge.className = 'status-badge status-syncing';
+                    progressContainer.classList.add('syncing');
+                } else {
+                    statusBadge.textContent = '空闲';
+                    statusBadge.className = 'status-badge status-idle';
+                    progressContainer.classList.remove('syncing');
+                }
+            } catch (e) {
+                console.error('Failed to fetch status:', e);
+            }
+        }
+
+        // Fetch DLQ tasks
+        async function fetchDlq() {
+            try {
+                const res = await fetch(BASE_URL + 'dlq?limit=50');
+                if (!res.ok) throw new Error('API error');
+                const data = await res.json();
+
+                const tbody = document.getElementById('dlqTable');
+                const retryAllBtn = document.getElementById('retryAllBtn');
+                const clearBtn = document.getElementById('clearBtn');
+
+                if (!data.tasks || data.tasks.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="5" class="empty-state">✅ 无失败任务</td></tr>';
+                    retryAllBtn.disabled = true;
+                    clearBtn.disabled = true;
+                    return;
+                }
+
+                retryAllBtn.disabled = false;
+                clearBtn.disabled = false;
+
+                tbody.innerHTML = data.tasks.map(task => `
+                    <tr>
+                        <td>${task.id || '-'}</td>
+                        <td>${task.repositoryId || '-'}</td>
+                        <td class="path-cell" title="${task.path || ''}">${task.path || '-'}</td>
+                        <td class="error-cell" title="${task.errorMessage || ''}">${task.errorMessage || '-'}</td>
+                        <td>
+                            <button class="btn btn-primary btn-small" onclick="retry(${task.id})">重推</button>
+                            <button class="btn btn-danger btn-small" onclick="remove(${task.id})">删除</button>
+                        </td>
+                    </tr>
+                `).join('');
+            } catch (e) {
+                console.error('Failed to fetch DLQ:', e);
+                document.getElementById('dlqTable').innerHTML =
+                    '<tr><td colspan="5" class="empty-state">加载失败，请检查 API 连接</td></tr>';
+            }
+        }
+
+        // Retry single task
+        async function retry(id) {
+            try {
+                const res = await fetch(BASE_URL + 'dlq/' + id + '/retry', { method: 'POST' });
+                if (res.ok) {
+                    showToast('任务已重新入队');
+                    fetchDlq();
+                    fetchStatus();
+                }
+            } catch (e) {
+                console.error('Retry failed:', e);
+            }
+        }
+
+        // Retry all tasks
+        async function retryAll() {
+            if (!confirm('确定要重推所有失败任务吗？')) return;
+            try {
+                const res = await fetch(BASE_URL + 'dlq/retry-all', { method: 'POST' });
+                const data = await res.json();
+                showToast(`已重新入队 ${data.retriedCount || 0} 个任务`);
+                fetchDlq();
+                fetchStatus();
+            } catch (e) {
+                console.error('Retry all failed:', e);
+            }
+        }
+
+        // Remove single task
+        async function remove(id) {
+            if (!confirm('确定要删除此任务吗？')) return;
+            try {
+                const res = await fetch(BASE_URL + 'dlq/' + id, { method: 'DELETE' });
+                if (res.ok) {
+                    showToast('任务已删除');
+                    fetchDlq();
+                    fetchStatus();
+                }
+            } catch (e) {
+                console.error('Remove failed:', e);
+            }
+        }
+
+        // Clear DLQ
+        async function clearDlq() {
+            if (!confirm('确定要清空所有失败任务吗？此操作不可恢复！')) return;
+            try {
+                const res = await fetch(BASE_URL + 'dlq', { method: 'DELETE' });
+                const data = await res.json();
+                showToast(`已删除 ${data.deletedCount || 0} 个任务`);
+                fetchDlq();
+                fetchStatus();
+            } catch (e) {
+                console.error('Clear DLQ failed:', e);
+            }
+        }
+
+        // Toast notification
+        function showToast(message) {
+            const toast = document.createElement('div');
+            toast.style.cssText = 'position:fixed;bottom:20px;right:20px;background:#4ade80;color:#000;padding:12px 20px;border-radius:8px;font-weight:bold;z-index:1000;animation:fadeIn 0.3s';
+            toast.textContent = message;
+            document.body.appendChild(toast);
+            setTimeout(() => toast.remove(), 3000);
+        }
+
+        // Update timestamp
+        function updateTimestamp() {
+            document.getElementById('refreshInfo').textContent =
+                '自动刷新中... 上次更新: ' + new Date().toLocaleTimeString('zh-CN');
+        }
+
+        // Initial load and auto-refresh
+        fetchStatus();
+        fetchDlq();
+        updateTimestamp();
+
+        setInterval(() => { fetchStatus(); updateTimestamp(); }, 5000);
+        setInterval(fetchDlq, 10000);
+    </script>
+</body>
+
+</html>

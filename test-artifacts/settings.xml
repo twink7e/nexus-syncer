@@ -1,0 +1,24 @@
+<settings>
+    <servers>
+        <server>
+            <id>nexus2-snapshots</id>
+            <username>admin</username>
+            <password>admin123</password>
+        </server>
+        <server>
+            <id>nexus2-releases</id>
+            <username>admin</username>
+            <password>admin123</password>
+        </server>
+        <server>
+            <id>nexus3-snapshots</id>
+            <username>admin</username>
+            <password>8ba4d296-f11f-4e38-8c1d-6cde46ccdd7a</password>
+        </server>
+        <server>
+            <id>nexus3-releases</id>
+            <username>admin</username>
+            <password>8ba4d296-f11f-4e38-8c1d-6cde46ccdd7a</password>
+        </server>
+    </servers>
+</settings>

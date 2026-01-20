@@ -1,0 +1,10 @@
+com.taovip.nexus.syncer.SyncerPlugin
+com.taovip.nexus.syncer.rest.SyncerStatusPlexusResource
+com.taovip.nexus.syncer.rest.SyncerConsolePlexusResource
+com.taovip.nexus.syncer.worker.SyncWorker
+com.taovip.nexus.syncer.maintenance.MaintenanceScheduler
+com.taovip.nexus.syncer.event.SyncEventListener
+com.taovip.nexus.syncer.config.ConfigLoader
+com.taovip.nexus.syncer.sync.Nexus3HttpClient
+com.taovip.nexus.syncer.monitor.SyncProgressMonitor
+com.taovip.nexus.syncer.queue.SqliteTaskQueue

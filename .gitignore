@@ -1,0 +1,33 @@
+# Build outputs
+target/
+*.class
+*.jar
+*.war
+
+# IDE files
+.idea/
+*.iml
+.vscode/
+.settings/
+.project
+.classpath
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+logs/
+
+# Nexus data
+nexus2-data/
+nexus3-data/
+
+# Queue files
+*.db
+*.dat
+
+# Temporary files
+*.tmp
+*.bak

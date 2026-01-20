@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<plugin>
+    <modelVersion>1.1.0</modelVersion>
+    <groupId>com.taovip.nexus</groupId>
+    <artifactId>nexus-syncer-plugin</artifactId>
+    <version>1.0.0-SNAPSHOT</version>
+    <name>Nexus Syncer Plugin</name>
+    <description>Cross-region artifact synchronization plugin for Nexus 2 to Nexus 3</description>
+    <pluginDependencies>
+        <pluginDependency>
+            <groupId>org.sonatype.nexus.plugins</groupId>
+            <artifactId>nexus-restlet1x-plugin</artifactId>
+            <version>2.14.15-01</version>
+        </pluginDependency>
+        <pluginDependency>
+            <groupId>org.sonatype.nexus.plugins</groupId>
+            <artifactId>nexus-h2-plugin</artifactId>
+            <version>2.14.15-01</version>
+        </pluginDependency>
+    </pluginDependencies>
+</plugin>

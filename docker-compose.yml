@@ -1,0 +1,38 @@
+version: '3.8'
+
+services:
+  nexus2:
+    image: sonatype/nexus:2.14.15-01
+    container_name: nexus2-source
+    ports:
+      - "8181:8081"
+    volumes:
+      - nexus2-data:/sonatype-work
+    environment:
+      - CONTEXT_PATH=/nexus
+    healthcheck:
+      test: [ "CMD", "curl", "-f", "http://localhost:8081/nexus/service/local/status" ]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 120s
+
+  nexus3:
+    image: sonatype/nexus3:3.64.0
+    container_name: nexus3-target
+    ports:
+      - "8082:8081"
+    volumes:
+      - nexus3-data:/nexus-data
+    environment:
+      - INSTALL4J_ADD_VM_PARAMS=-Xms512m -Xmx512m -XX:MaxDirectMemorySize=512m
+    healthcheck:
+      test: [ "CMD", "curl", "-f", "http://localhost:8081/service/rest/v1/status" ]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 120s
+
+volumes:
+  nexus2-data:
+  nexus3-data:
