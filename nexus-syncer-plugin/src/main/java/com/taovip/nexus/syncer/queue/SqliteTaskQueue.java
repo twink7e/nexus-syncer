@@ -204,12 +204,15 @@ public class SqliteTaskQueue implements TaskQueue {
         // First, check for tasks that are ready to retry
         long now = System.currentTimeMillis();
         
+        log.info(">>> poll() called. Queue size: {}, Processing size: {}", queue.size(), processingQueue.size());
+        
         for (SyncTask task : queue) {
             if (task.getNextRetryTime() <= now) {
                 queue.remove(task);
                 task.setStatus(SyncTask.STATUS_PROCESSING);
                 processingQueue.add(task);
                 dirty = true;
+                log.info(">>> poll() returning task: {}", task.getPath());
                 return task;
             }
         }

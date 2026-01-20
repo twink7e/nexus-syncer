@@ -163,7 +163,7 @@ public class SyncWorker {
         String path = task.getPath();
         String repoId = task.getRepositoryId();
         
-        log.debug("Processing sync task: {} - {}", repoId, path);
+        log.info(">>> Processing task: {} - {}", repoId, path);
         
         try {
             // Parse artifact from path
@@ -202,12 +202,13 @@ public class SyncWorker {
             }
             
             // Push to all matching targets
+            log.info(">>> Targets configured: {}", config.getTargets() != null ? config.getTargets().size() : 0);
             boolean allSuccess = true;
             for (SyncerConfig.TargetConfig target : config.getTargets()) {
                 // Check if repository matches target
                 if (shouldSyncToTarget(repoId, target)) {
                     String targetRepoId = getTargetRepository(repoId, target);
-                    log.debug("Mapping {} -> {} (target: {})", repoId, targetRepoId, target.getName());
+                    log.info(">>> Syncing {} -> {} (target: {})", repoId, targetRepoId, target.getName());
                     boolean success = httpClient.pushMavenArtifact(target, artifact, targetRepoId);
                     if (!success) {
                         allSuccess = false;
