@@ -1,12 +1,16 @@
-# Nexus Syncer Plugin
+# Nexus Syncer Plugin (Nexus 2)
 
-跨地域 Nexus 包同步插件，将杭州 Nexus 2 的包自动推送到新加坡 Nexus 3。
+跨地域 Nexus 包同步插件，将 Nexus 2 的包自动推送到 Nexus 3。
+
+完整文档：
+- `../README.md` (English)
+- `../README.zh.md` (中文)
 
 ## 功能特性
 
 - ⚡ **事件驱动**：包上传后立即触发同步，无轮询延迟
 - 🔄 **指数退避重试**：失败自动重试，最多 5 次
-- 💾 **持久化队列**：基于 SQLite，重启不丢失任务
+- 💾 **持久化队列**：磁盘持久化（文件队列），重启不丢失任务
 - 📊 **健康检查**：REST API 查看同步状态
 - 🛡️ **死信队列**：多次失败的任务单独管理
 
@@ -23,16 +27,16 @@
 
 ## 安装
 
-1. 构建插件：
+1. 构建插件包：
 ```bash
 cd nexus-syncer-plugin
-mvn package
+./build-bundle.sh
 ```
 
 2. 安装到 Nexus 2：
 ```bash
-cp target/nexus-syncer-plugin-1.0.0-SNAPSHOT-bundle.zip \
-   $NEXUS_HOME/sonatype-work/nexus/plugin-repository/
+unzip -o target/nexus-syncer-plugin-1.0.0-SNAPSHOT-bundle.zip \
+  -d $NEXUS_WORK/plugin-repository/
 ```
 
 3. 创建配置文件：
@@ -112,7 +116,7 @@ nexus-syncer-plugin/
     ├── sync/SyncWorker.java             # 同步线程
     ├── sync/Nexus3HttpClient.java       # HTTP 客户端
     ├── queue/TaskQueue.java             # 队列接口
-    ├── queue/SqliteTaskQueue.java       # SQLite 实现
+    ├── queue/SqliteTaskQueue.java       # 文件队列实现
     ├── config/SyncerConfig.java         # 配置模型
     ├── config/ConfigLoader.java         # 配置加载
     ├── model/SyncTask.java              # 任务模型

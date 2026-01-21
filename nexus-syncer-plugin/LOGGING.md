@@ -8,7 +8,7 @@ Nexus Syncer 插件使用 SLF4J 日志框架，日志输出由 Nexus 2 的 Logba
 |--------|------|
 | `com.taovip.nexus.syncer` | 插件根日志 |
 | `com.taovip.nexus.syncer.worker` | 同步工作线程日志 |
-| `com.taovip.nexus.syncer.queue` | SQLite 队列操作日志 |
+| `com.taovip.nexus.syncer.queue` | 队列操作日志 |
 | `com.taovip.nexus.syncer.maintenance` | 数据库维护任务日志 |
 
 ## 调整日志级别

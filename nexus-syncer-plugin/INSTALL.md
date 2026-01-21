@@ -2,7 +2,11 @@
 
 ## 概述
 
-Nexus Syncer Plugin 是一个用于将 Nexus 2 仓库中的 Maven 构件自动同步到 Nexus 3 的插件。支持增量同步、失败重试、死信队列(DLQ)管理和维护调度。
+Nexus Syncer Plugin 是一个用于将 Nexus 2 仓库中的 Maven 构件自动同步到 Nexus 3 的插件。支持增量同步、失败重试和死信队列(DLQ)管理。
+
+> 说明：
+> - 队列为**文件持久化**（非真正 SQLite 数据库），文件位于 `sync_queue.dat` / `dlq.dat`。
+> - 维护调度相关配置为预留项，当前开源版本不提供维护 API。
 
 ---
 
@@ -13,7 +17,7 @@ Nexus Syncer Plugin 是一个用于将 Nexus 2 仓库中的 Maven 构件自动�
 | Nexus 2 | 2.14.x (已测试 2.14.15-01) |
 | Nexus 3 | 3.x (已测试 3.64.0-04) |
 | Java | 1.8+ |
-| 磁盘空间 | 至少 500MB (用于 SQLite 队列数据库) |
+| 磁盘空间 | 至少 500MB (用于队列持久化文件) |
 
 ---
 
@@ -217,20 +221,18 @@ worker:
 
 # 队列配置
 queue:
-  # SQLite 数据库路径
+  # 队列文件路径（用于定位目录）
   dbPath: "/nexus-data/syncer-queue.db"
-  # 批量获取大小
-  batchSize: 100
 
-# 维护配置
+# 维护配置（预留，当前版本未启用）
 maintenance:
   # 是否启用自动维护
   enabled: true
   # DLQ 保留天数
   dlqRetentionDays: 30
-  # VACUUM 间隔 (小时)
+  # VACUUM 间隔 (小时) - 预留字段
   vacuumIntervalHours: 24
-  # 数据库大小警告阈值 (字节)
+  # 数据库大小警告阈值 (字节) - 预留字段
   dbSizeWarningThreshold: 1073741824  # 1GB
 ```
 
@@ -265,14 +267,14 @@ maintenance:
 | retryBackoffMs | Integer | 否 | 5000 | 重试间隔(毫秒) |
 | pollIntervalMs | Integer | 否 | 1000 | 队列轮询间隔(毫秒) |
 
-#### maintenance (维护配置)
+#### maintenance (维护配置，预留)
 
 | 参数 | 类型 | 默认值 | 说明 |
 |-----|------|-------|------|
-| enabled | Boolean | true | 是否启用自动维护 |
-| dlqRetentionDays | Integer | 30 | DLQ 记录保留天数 |
-| vacuumIntervalHours | Integer | 24 | SQLite VACUUM 间隔 |
-| dbSizeWarningThreshold | Long | 1GB | 数据库大小警告阈值 |
+| enabled | Boolean | true | 预留字段 |
+| dlqRetentionDays | Integer | 30 | 预留字段 |
+| vacuumIntervalHours | Integer | 24 | 预留字段 |
+| dbSizeWarningThreshold | Long | 1GB | 预留字段 |
 
 ---
 
@@ -318,8 +320,6 @@ INFO  [SyncEventListener] Started monitoring repositories: [releases, snapshots]
 # 获取同步状态
 curl http://localhost:8181/nexus/service/local/syncer/status
 
-# 获取队列统计
-curl http://localhost:8181/nexus/service/local/syncer/queue/stats
 ```
 
 ### 3. 访问 Web 控制台
@@ -338,7 +338,6 @@ http://localhost:8181/nexus/service/local/syncer/console
 | 方法 | 路径 | 说明 |
 |-----|------|------|
 | GET | `/syncer/status` | 获取插件状态 |
-| GET | `/syncer/queue/stats` | 获取队列统计信息 |
 | GET | `/syncer/dlq?limit=100` | 获取死信队列任务 |
 
 ### 管理接口
@@ -348,8 +347,6 @@ http://localhost:8181/nexus/service/local/syncer/console
 | POST | `/syncer/dlq/retry/{id}` | 重试单个 DLQ 任务 |
 | POST | `/syncer/dlq/retry-all` | 重试所有 DLQ 任务 |
 | DELETE | `/syncer/dlq/{id}` | 删除 DLQ 任务 |
-| POST | `/syncer/maintenance/vacuum` | 手动触发 VACUUM |
-| POST | `/syncer/maintenance/cleanup?days=30` | 清理过期 DLQ |
 
 ---
 
@@ -401,18 +398,14 @@ curl http://localhost:8181/nexus/service/local/syncer/dlq?limit=10 | jq
 curl -X POST http://localhost:8181/nexus/service/local/syncer/dlq/retry-all
 ```
 
-#### 3. 数据库文件过大
+#### 3. 队列文件过大
 
-**症状**: SQLite 数据库文件超过 1GB
+**症状**: `sync_queue.dat` / `dlq.dat` 持续增长
 
 **解决方案**:
-```bash
-# 手动触发 VACUUM
-curl -X POST http://localhost:8181/nexus/service/local/syncer/maintenance/vacuum
-
-# 清理过期 DLQ
-curl -X POST http://localhost:8181/nexus/service/local/syncer/maintenance/cleanup?days=7
-```
+- 停止 Nexus 2
+- 备份队列目录（默认 `${nexus.work}/syncer` 或 `queue.dbPath` 所在目录）
+- 根据需要清理 DLQ 或重建队列文件
 
 ---
 
@@ -424,9 +417,6 @@ curl -X POST http://localhost:8181/nexus/service/local/syncer/maintenance/cleanu
 worker:
   threads: 8           # 增加线程数
   pollIntervalMs: 500  # 减少轮询间隔
-  
-queue:
-  batchSize: 200       # 增加批量获取大小
 ```
 
 ### 低延迟场景
@@ -443,9 +433,6 @@ worker:
 worker:
   threads: 2            # 减少线程数
   pollIntervalMs: 5000  # 增加轮询间隔
-  
-maintenance:
-  vacuumIntervalHours: 72  # 减少 VACUUM 频率
 ```
 
 ---
@@ -455,24 +442,24 @@ maintenance:
 ### 从旧版本升级
 
 1. 停止 Nexus 2
-2. 备份配置文件和数据库
+2. 备份配置文件和队列数据
    ```bash
-   cp /nexus-data/syncer-queue.db /backup/
+   cp -r /nexus-data/syncer /backup/
    cp /nexus/conf/syncer-config.yaml /backup/
    ```
-3. 替换 JAR 文件
+3. 替换 bundle 目录
 4. 启动 Nexus 2
 5. 验证同步功能
 
-### 数据库迁移
+### 队列迁移
 
-SQLite 数据库会自动升级，无需手动操作。
+队列为文件持久化，升级时无需迁移。如需清理，可在停机后删除 `sync_queue.dat` / `dlq.dat`。
 
 ---
 
 ## 技术支持
 
-- **项目地址**: /Users/sean/work/taovip-code/nexus-syncer
+- **项目地址**: 本仓库
 - **问题反馈**: 创建 Issue 描述问题
 - **日志收集**: 提供 `nexus.log` 中的相关错误信息
 
@@ -491,7 +478,7 @@ services:
       - "8181:8081"
     volumes:
       - nexus2-data:/sonatype-work
-      - ./nexus-syncer-plugin-1.0.0-SNAPSHOT.jar:/sonatype-work/nexus/plugin-repository/nexus-syncer-plugin.jar
+      - ./target/bundle/nexus-syncer-plugin-1.0.0-SNAPSHOT:/sonatype-work/plugin-repository/nexus-syncer-plugin-1.0.0-SNAPSHOT
       - ./syncer-config.yaml:/sonatype-work/nexus/conf/syncer-config.yaml
     environment:
       - JAVA_OPTS=-Xmx1g

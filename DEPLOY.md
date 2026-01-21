@@ -5,11 +5,8 @@
 ```bash
 cd nexus-syncer-plugin
 
-# 运行测试并构建
-mvn clean package -DskipTests
-
-# 生成的 JAR 包位于:
-# target/nexus-syncer-plugin-1.0.0-SNAPSHOT.jar
+# 构建完整 bundle（推荐）
+./build-bundle.sh
 ```
 
 ## 2. 部署到 Nexus 2
@@ -25,9 +22,9 @@ cd /path/to/nexus
 ### 2.2 复制插件
 
 ```bash
-# 复制 JAR 到 plugin-repository 目录
-cp target/nexus-syncer-plugin-1.0.0-SNAPSHOT.jar \
-   /path/to/sonatype-work/nexus/plugin-repository/
+# 解压 bundle 到 plugin-repository 目录
+unzip -o target/nexus-syncer-plugin-1.0.0-SNAPSHOT-bundle.zip \
+  -d /path/to/sonatype-work/nexus/plugin-repository/
 ```
 
 ### 2.3 创建配置文件
@@ -50,7 +47,10 @@ tail -f /path/to/sonatype-work/nexus/logs/nexus.log | grep -i syncer
 
 ## 3. 配置文件
 
-配置文件路径: `$NEXUS_WORK/conf/syncer-config.yaml`
+配置文件路径: `${nexus.work}/conf/syncer-config.yaml`
+支持：
+- `syncer-config.yml`
+- `syncer.properties` (旧格式)
 
 ### 3.1 完整配置示例
 
@@ -89,9 +89,8 @@ syncer:
     retryBackoffMs: 1000    # 重试间隔 (毫秒)
     pollIntervalMs: 100     # 队列轮询间隔
 
-  # 持久化队列
+  # 持久化队列（文件队列）
   queue:
-    type: sqlite
     dbPath: ${nexus.work}/db/syncer-queue.db
 ```
 
@@ -141,7 +140,7 @@ grep -i syncer /path/to/sonatype-work/nexus/logs/nexus.log
 应该看到:
 ```
 INFO  [syncer] - Nexus Syncer Plugin starting...
-INFO  [syncer] - SQLite queue initialized
+INFO  [syncer] - Queue initialized
 INFO  [syncer] - Syncer plugin started successfully
 ```
 
