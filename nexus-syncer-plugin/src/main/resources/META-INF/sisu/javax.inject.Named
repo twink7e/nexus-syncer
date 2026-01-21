@@ -1,4 +1,5 @@
 com.taovip.nexus.syncer.SyncerPlugin
+com.taovip.nexus.syncer.rest.SyncerDlqPlexusResource
 com.taovip.nexus.syncer.rest.SyncerStatusPlexusResource
 com.taovip.nexus.syncer.rest.SyncerConsolePlexusResource
 com.taovip.nexus.syncer.worker.SyncWorker

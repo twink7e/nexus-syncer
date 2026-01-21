@@ -1,10 +1,14 @@
 package com.taovip.nexus.syncer.rest;
 
+import com.taovip.nexus.syncer.monitor.SyncProgressMonitor;
 import com.taovip.nexus.syncer.queue.SqliteTaskQueue;
 import com.taovip.nexus.syncer.queue.TaskQueue;
 import org.restlet.Context;
+import org.restlet.data.MediaType;
 import org.restlet.data.Request;
 import org.restlet.data.Response;
+import org.restlet.data.Status;
+import org.restlet.resource.StringRepresentation;
 import org.restlet.resource.ResourceException;
 import org.restlet.resource.Variant;
 import org.slf4j.Logger;
@@ -14,9 +18,7 @@ import org.sonatype.plexus.rest.resource.PathProtectionDescriptor;
 
 import javax.inject.Named;
 import javax.inject.Singleton;
-import java.util.HashMap;
-import java.util.Map;
-import java.util.concurrent.atomic.AtomicLong;
+import java.util.Locale;
 
 /**
  * REST resource for getting syncer status.
@@ -30,19 +32,7 @@ public class SyncerStatusPlexusResource extends AbstractPlexusResource {
     
     public static final String RESOURCE_URI = "/syncer/status";
     
-    // Static counters for synced/failed tracking (updated by SyncWorker)
-    private static final AtomicLong totalSynced = new AtomicLong(0);
-    private static final AtomicLong totalFailed = new AtomicLong(0);
     private static final long startTime = System.currentTimeMillis();
-    
-    // Static methods to update counters (called by SyncWorker)
-    public static void incrementSynced() {
-        totalSynced.incrementAndGet();
-    }
-    
-    public static void incrementFailed() {
-        totalFailed.incrementAndGet();
-    }
     
     public SyncerStatusPlexusResource() {
         // This resource is read-only (GET only)
@@ -71,23 +61,25 @@ public class SyncerStatusPlexusResource extends AbstractPlexusResource {
             throws ResourceException {
         log.debug("Getting syncer status");
         
-        // Get queue stats from actual TaskQueue instance
         TaskQueue taskQueue = SqliteTaskQueue.getInstance();
-        TaskQueue.QueueStats stats = taskQueue.getStats();
+        TaskQueue.QueueStats queueStats = taskQueue.getStats();
+        SyncProgressMonitor.SyncStats stats = SyncProgressMonitor.getInstance().getStats();
         
-        long pending = stats.getPending();
-        long processing = stats.getProcessing();
-        long dlq = stats.getDlq();
-        long synced = totalSynced.get();
-        long failed = totalFailed.get();
+        long pending = queueStats.getPending();
+        long processing = queueStats.getProcessing();
+        long dlq = queueStats.getDlq();
+        long synced = stats.getTotalSynced();
+        long failed = stats.getTotalFailed();
         
         // Calculate progress
-        long total = pending + processing + synced;
+        long total = pending + processing + dlq + synced;
         double progress = total > 0 ? (double) synced / total * 100 : 0;
         
         // Calculate rate (per minute)
-        long elapsed = (System.currentTimeMillis() - startTime) / 1000;
-        double rate = elapsed > 0 ? (double) synced / elapsed * 60 : 0;
+        double ratePerMinute = stats.getAvgPerSecond() * 60.0;
+        double etaMinutes = ratePerMinute > 0 ? (pending + processing) / ratePerMinute : -1;
+        long uptimeSeconds = (System.currentTimeMillis() - startTime) / 1000;
+        long dbSizeBytes = taskQueue.getDatabaseSizeBytes();
         
         // Determine overall status
         String status;
@@ -100,16 +92,45 @@ public class SyncerStatusPlexusResource extends AbstractPlexusResource {
         }
         
         // Build response
-        Map<String, Object> result = new HashMap<>();
-        result.put("pending", pending);
-        result.put("processing", processing);
-        result.put("dlq", dlq);
-        result.put("totalSynced", synced);
-        result.put("totalFailed", failed);
-        result.put("progress", Math.round(progress * 10) / 10.0);
-        result.put("ratePerMinute", Math.round(rate * 10) / 10.0);
-        result.put("status", status);
-        
-        return result;
+        String json = buildStatusJson(pending, processing, dlq, synced, failed, progress,
+                ratePerMinute, etaMinutes, status, uptimeSeconds, dbSizeBytes);
+        response.setStatus(Status.SUCCESS_OK);
+        response.setEntity(new StringRepresentation(json, MediaType.APPLICATION_JSON));
+        return json;
+    }
+
+    private String buildStatusJson(long pending, long processing, long dlq, long synced, long failed,
+                                   double progress, double ratePerMinute, double etaMinutes,
+                                   String status, long uptimeSeconds, long dbSizeBytes) {
+        StringBuilder json = new StringBuilder(256);
+        json.append('{')
+            .append("\"pending\":").append(pending).append(',')
+            .append("\"processing\":").append(processing).append(',')
+            .append("\"dlq\":").append(dlq).append(',')
+            .append("\"totalSynced\":").append(synced).append(',')
+            .append("\"totalFailed\":").append(failed).append(',')
+            .append("\"progress\":").append(formatDouble(progress)).append(',')
+            .append("\"ratePerMinute\":").append(formatDouble(ratePerMinute)).append(',')
+            .append("\"etaMinutes\":").append(etaMinutes >= 0 ? formatDouble(etaMinutes) : "null").append(',')
+            .append("\"status\":\"").append(escapeJson(status)).append("\",")
+            .append("\"uptimeSeconds\":").append(uptimeSeconds).append(',')
+            .append("\"dbSizeBytes\":").append(dbSizeBytes)
+            .append('}');
+        return json.toString();
+    }
+
+    private String formatDouble(double value) {
+        return String.format(Locale.US, "%.1f", value);
+    }
+
+    private String escapeJson(String value) {
+        if (value == null) {
+            return "";
+        }
+        return value.replace("\\", "\\\\")
+                .replace("\"", "\\\"")
+                .replace("\n", "\\n")
+                .replace("\r", "\\r")
+                .replace("\t", "\\t");
     }
 }

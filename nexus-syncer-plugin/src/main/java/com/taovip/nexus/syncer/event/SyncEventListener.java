@@ -52,7 +52,7 @@ public class SyncEventListener implements EventSubscriber {
     public void onArtifactStored(RepositoryItemEventStore event) {
         try {
             String repoId = event.getRepository().getId();
-            String path = event.getItem().getPath();
+            String path = normalizePath(event.getItem().getPath());
             
             log.debug("Event received: {} - {}", repoId, path);
             
@@ -132,5 +132,16 @@ public class SyncEventListener implements EventSubscriber {
         return path.endsWith(".jar") || path.endsWith(".war") || path.endsWith(".pom") ||
                path.endsWith(".ear") || path.endsWith(".zip") || path.endsWith(".tar.gz") ||
                path.endsWith(".aar") || path.endsWith(".apk") || path.endsWith(".txt");
+    }
+
+    private String normalizePath(String path) {
+        if (path == null) {
+            return null;
+        }
+        String normalized = path.replace('\\', '/');
+        while (normalized.contains("//")) {
+            normalized = normalized.replace("//", "/");
+        }
+        return normalized;
     }
 }

@@ -160,8 +160,13 @@ public class SyncWorker {
      * Process a single sync task
      */
     private void processTask(SyncTask task) {
-        String path = task.getPath();
+        String path = normalizePath(task.getPath());
         String repoId = task.getRepositoryId();
+
+        if (task.getPath() != null && !task.getPath().equals(path)) {
+            log.debug("Normalized task path: {} -> {}", task.getPath(), path);
+            task.setPath(path);
+        }
         
         log.info(">>> Processing task: {} - {}", repoId, path);
         
@@ -313,6 +318,17 @@ public class SyncWorker {
      */
     private String getTargetRepository(String sourceRepoId, SyncerConfig.TargetConfig target) {
         return target.getTargetRepository(sourceRepoId);
+    }
+
+    private String normalizePath(String path) {
+        if (path == null) {
+            return null;
+        }
+        String normalized = path.replace('\\', '/');
+        while (normalized.contains("//")) {
+            normalized = normalized.replace("//", "/");
+        }
+        return normalized;
     }
     
     /**

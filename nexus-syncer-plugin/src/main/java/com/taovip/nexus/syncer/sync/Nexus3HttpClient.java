@@ -10,6 +10,7 @@ import org.apache.http.client.config.RequestConfig;
 import org.apache.http.client.methods.CloseableHttpResponse;
 import org.apache.http.client.methods.HttpGet;
 import org.apache.http.client.methods.HttpPost;
+import org.apache.http.client.methods.HttpPut;
 import org.apache.http.entity.ByteArrayEntity;
 import org.apache.http.impl.client.BasicCredentialsProvider;
 import org.apache.http.impl.client.CloseableHttpClient;
@@ -42,6 +43,9 @@ public class Nexus3HttpClient implements Closeable {
     private static final Logger log = LoggerFactory.getLogger(Nexus3HttpClient.class);
     
     private static final String COMPONENTS_API = "/service/rest/v1/components";
+    private static final String SNAPSHOT_SUFFIX = "-SNAPSHOT";
+    private static final String DEFAULT_SNAPSHOT_REPO = "maven-snapshots";
+    private static final String SNAPSHOT_REPO_KEY = "snapshots";
     
     // Timeout settings
     private static final int CONNECT_TIMEOUT_MS = 30_000;  // 30 seconds
@@ -112,78 +116,48 @@ public class Nexus3HttpClient implements Closeable {
             log.error("Invalid artifact: no content");
             return false;
         }
-        if (targetRepositoryId == null || targetRepositoryId.isEmpty()) {
+        String resolvedRepositoryId = resolveTargetRepositoryId(target, artifact, targetRepositoryId);
+        if (resolvedRepositoryId == null || resolvedRepositoryId.isEmpty()) {
             log.error("Invalid target repository ID");
             return false;
         }
         
-        String url = target.getUrl() + COMPONENTS_API + "?repository=" + targetRepositoryId;
+        // Build artifact path: /groupId/artifactId/version/filename
+        String artifactPath = artifact.getGroupId().replace('.', '/') + "/" +
+            artifact.getArtifactId() + "/" +
+            artifact.getVersion() + "/" +
+            artifact.getFilename();
         
-        log.info(">>> HTTP: Pushing artifact to {}", url);
-        log.info(">>> HTTP: Artifact details: groupId={}, artifactId={}, version={}", 
-            artifact.getGroupId(), artifact.getArtifactId(), artifact.getVersion());
+        // Use PUT to repository path directly (more reliable than Components API)
+        String url = target.getUrl() + "/repository/" + resolvedRepositoryId + "/" + artifactPath;
+        
+        log.info(">>> HTTP: Pushing artifact via PUT to {}", url);
+        log.info(">>> HTTP: Artifact details: groupId={}, artifactId={}, version={}, size={}", 
+            artifact.getGroupId(), artifact.getArtifactId(), artifact.getVersion(),
+            artifact.getContent().length);
         
         CloseableHttpClient httpClient = getOrCreateClient(target);
-        log.info(">>> HTTP: Got HTTP client, entering try block");
         
         try {
-            log.info(">>> HTTP: Creating HttpPost request");
-            HttpPost request = new HttpPost(url);
-            
-            // Use manual multipart body construction to avoid OSGi class loading issues
-            log.info(">>> HTTP: Building multipart body manually (avoiding httpmime)");
-            String boundary = "----=_Part_" + System.currentTimeMillis() + "_" + Math.random();
-            
-            log.info(">>> HTTP: Adding Maven coordinates");
-            ByteArrayOutputStream baos = new ByteArrayOutputStream();
-            
-            // Add Maven coordinates as form fields
-            writeFormField(baos, boundary, "maven2.groupId", artifact.getGroupId());
-            writeFormField(baos, boundary, "maven2.artifactId", artifact.getArtifactId());
-            writeFormField(baos, boundary, "maven2.version", artifact.getVersion());
-            
-            log.info(">>> HTTP: Adding artifact body: {} bytes, filename={}", 
-                artifact.getContent() != null ? artifact.getContent().length : 0, 
-                artifact.getFilename());
-            
-            // Add main artifact (JAR, WAR, etc.)
-            writeFilePart(baos, boundary, "maven2.asset1", artifact.getFilename(), 
-                "application/octet-stream", artifact.getContent());
-            writeFormField(baos, boundary, "maven2.asset1.extension", artifact.getExtension());
-            
-            if (artifact.getClassifier() != null && !artifact.getClassifier().isEmpty()) {
-                writeFormField(baos, boundary, "maven2.asset1.classifier", artifact.getClassifier());
-            }
-            
-            // Add POM if available
-            if (artifact.getPomContent() != null) {
-                log.info(">>> HTTP: Adding POM content");
-                writeFilePart(baos, boundary, "maven2.asset2", artifact.getPomFilename(),
-                    "application/xml", artifact.getPomContent());
-                writeFormField(baos, boundary, "maven2.asset2.extension", "pom");
-            }
-            
-            // Write closing boundary
-            baos.write(("--" + boundary + "--\r\n").getBytes("UTF-8"));
-            baos.flush();
-            
-            byte[] multipartBody = baos.toByteArray();
-            log.info(">>> HTTP: Multipart body built, size: {} bytes", multipartBody.length);
-            
-            // Create entity from byte array
-            ByteArrayEntity entity = new ByteArrayEntity(multipartBody);
-            entity.setContentType("multipart/form-data; boundary=" + boundary);
-            
+            // Use PUT request with binary content
+            HttpPut request = new HttpPut(url);
+            ByteArrayEntity entity = new ByteArrayEntity(artifact.getContent());
+            entity.setContentType("application/octet-stream");
             request.setEntity(entity);
-            log.info(">>> HTTP: setEntity completed, now executing...");
             
-            log.info(">>> HTTP: Executing request to {}", url);
+            log.info(">>> HTTP: Executing PUT request...");
             try (CloseableHttpResponse response = httpClient.execute(request)) {
                 int statusCode = response.getStatusLine().getStatusCode();
                 log.info(">>> HTTP: Response status: {}", statusCode);
                 
                 if (statusCode >= 200 && statusCode < 300) {
                     log.info("Successfully pushed artifact: {} to {}", artifact.getPath(), target.getName());
+                    
+                    // Also push POM if available
+                    if (artifact.getPomContent() != null) {
+                        pushPomFile(target, artifact, resolvedRepositoryId, httpClient);
+                    }
+                    
                     return true;
                 } else {
                     String responseBody = "";
@@ -210,7 +184,6 @@ public class Nexus3HttpClient implements Closeable {
                 artifact.getPath(), e.getMessage());
             return false;
         } catch (IOException e) {
-            // Check for common network error patterns in exception message
             String msg = e.getMessage() != null ? e.getMessage().toLowerCase() : "";
             if (msg.contains("eof") || msg.contains("end of stream")) {
                 log.error("EOF/Stream error pushing artifact to Nexus 3: {} - {}", 
@@ -227,6 +200,67 @@ public class Nexus3HttpClient implements Closeable {
             }
             return false;
         }
+    }
+    
+    /**
+     * Push POM file separately
+     */
+    private void pushPomFile(SyncerConfig.TargetConfig target, MavenArtifact artifact,
+                             String targetRepositoryId, CloseableHttpClient httpClient) {
+        String pomPath = artifact.getGroupId().replace('.', '/') + "/" +
+            artifact.getArtifactId() + "/" +
+            artifact.getVersion() + "/" +
+            artifact.getPomFilename();
+        
+        String url = target.getUrl() + "/repository/" + targetRepositoryId + "/" + pomPath;
+        
+        try {
+            HttpPut request = new HttpPut(url);
+            ByteArrayEntity entity = new ByteArrayEntity(artifact.getPomContent());
+            entity.setContentType("application/xml");
+            request.setEntity(entity);
+            
+            try (CloseableHttpResponse response = httpClient.execute(request)) {
+                int statusCode = response.getStatusLine().getStatusCode();
+                if (statusCode >= 200 && statusCode < 300) {
+                    log.debug("Pushed POM: {}", pomPath);
+                } else {
+                    log.warn("Failed to push POM: {} - HTTP {}", pomPath, statusCode);
+                }
+            }
+        } catch (IOException e) {
+            log.warn("Error pushing POM: {} - {}", pomPath, e.getMessage());
+        }
+    }
+
+    String resolveTargetRepositoryId(SyncerConfig.TargetConfig target, MavenArtifact artifact,
+                                     String targetRepositoryId) {
+        if (artifact == null) {
+            return targetRepositoryId;
+        }
+        String version = artifact.getVersion();
+        if (version == null || !version.endsWith(SNAPSHOT_SUFFIX)) {
+            return targetRepositoryId;
+        }
+
+        String snapshotRepositoryId = null;
+        if (target != null && target.getRepositoryMapping() != null) {
+            snapshotRepositoryId = target.getRepositoryMapping().get(SNAPSHOT_REPO_KEY);
+        }
+        if ((snapshotRepositoryId == null || snapshotRepositoryId.isEmpty())
+            && targetRepositoryId != null
+            && targetRepositoryId.toLowerCase().contains("snapshot")) {
+            snapshotRepositoryId = targetRepositoryId;
+        }
+        if (snapshotRepositoryId == null || snapshotRepositoryId.isEmpty()) {
+            snapshotRepositoryId = DEFAULT_SNAPSHOT_REPO;
+        }
+
+        if (!snapshotRepositoryId.equals(targetRepositoryId)) {
+            log.info(">>> HTTP: Snapshot version detected, routing to repository {}",
+                snapshotRepositoryId);
+        }
+        return snapshotRepositoryId;
     }
     
     /**
@@ -359,4 +393,3 @@ public class Nexus3HttpClient implements Closeable {
         log.info(">>> HTTP: All HTTP clients closed");
     }
 }
-

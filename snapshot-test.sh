@@ -42,6 +42,11 @@ log_section() {
     echo -e "${BLUE}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
 }
 
+# Convert groupId to path without introducing backslashes
+group_to_path() {
+    printf '%s' "$1" | tr '.' '/'
+}
+
 # Deploy to Nexus 2
 deploy_to_nexus2() {
     local REPO=$1
@@ -51,7 +56,7 @@ deploy_to_nexus2() {
     local EXTENSION=$5
     local CONTENT=$6
     
-    local ARTIFACT_PATH="${GROUP_ID//./\/}/$ARTIFACT_ID/$VERSION/$ARTIFACT_ID-$VERSION.$EXTENSION"
+    local ARTIFACT_PATH="$(group_to_path "$GROUP_ID")/$ARTIFACT_ID/$VERSION/$ARTIFACT_ID-$VERSION.$EXTENSION"
     local URL="$NEXUS2_URL/content/repositories/$REPO/$ARTIFACT_PATH"
     
     local STATUS=$(curl -s -o /dev/null -w "%{http_code}" \
@@ -72,7 +77,7 @@ download_from_nexus2() {
     local VERSION=$4
     local EXTENSION=$5
     
-    local ARTIFACT_PATH="${GROUP_ID//./\/}/$ARTIFACT_ID/$VERSION/$ARTIFACT_ID-$VERSION.$EXTENSION"
+    local ARTIFACT_PATH="$(group_to_path "$GROUP_ID")/$ARTIFACT_ID/$VERSION/$ARTIFACT_ID-$VERSION.$EXTENSION"
     local URL="$NEXUS2_URL/content/repositories/$REPO/$ARTIFACT_PATH"
     
     curl -s "$URL"
@@ -87,7 +92,7 @@ push_to_nexus3() {
     local EXTENSION=$5
     local CONTENT=$6
     
-    local ARTIFACT_PATH="${GROUP_ID//./\/}/$ARTIFACT_ID/$VERSION/$ARTIFACT_ID-$VERSION.$EXTENSION"
+    local ARTIFACT_PATH="$(group_to_path "$GROUP_ID")/$ARTIFACT_ID/$VERSION/$ARTIFACT_ID-$VERSION.$EXTENSION"
     local URL="$NEXUS3_URL/repository/$REPO/$ARTIFACT_PATH"
     
     local TEMP_FILE=$(mktemp)
@@ -113,7 +118,7 @@ verify_in_nexus3() {
     local VERSION=$4
     local EXTENSION=$5
     
-    local ARTIFACT_PATH="${GROUP_ID//./\/}/$ARTIFACT_ID/$VERSION/$ARTIFACT_ID-$VERSION.$EXTENSION"
+    local ARTIFACT_PATH="$(group_to_path "$GROUP_ID")/$ARTIFACT_ID/$VERSION/$ARTIFACT_ID-$VERSION.$EXTENSION"
     local URL="$NEXUS3_URL/repository/$REPO/$ARTIFACT_PATH"
     
     local STATUS=$(curl -s -o /dev/null -w "%{http_code}" "$URL")
@@ -128,7 +133,7 @@ get_from_nexus3() {
     local VERSION=$4
     local EXTENSION=$5
     
-    local ARTIFACT_PATH="${GROUP_ID//./\/}/$ARTIFACT_ID/$VERSION/$ARTIFACT_ID-$VERSION.$EXTENSION"
+    local ARTIFACT_PATH="$(group_to_path "$GROUP_ID")/$ARTIFACT_ID/$VERSION/$ARTIFACT_ID-$VERSION.$EXTENSION"
     local URL="$NEXUS3_URL/repository/$REPO/$ARTIFACT_PATH"
     
     curl -s "$URL"

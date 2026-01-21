@@ -4,6 +4,9 @@ import com.taovip.nexus.syncer.config.SyncerConfig;
 import com.taovip.nexus.syncer.model.MavenArtifact;
 import org.junit.Test;
 
+import java.util.HashMap;
+import java.util.Map;
+
 import static org.junit.Assert.*;
 
 /**
@@ -167,5 +170,72 @@ public class Nexus3HttpClientTest {
         
         // Then
         assertFalse(result);
+    }
+
+    @Test
+    public void testResolveTargetRepositoryId_snapshotUsesDefault() {
+        Nexus3HttpClient client = new Nexus3HttpClient();
+
+        SyncerConfig.TargetConfig target = new SyncerConfig.TargetConfig();
+        target.setRepositoryId("maven-releases");
+
+        MavenArtifact artifact = MavenArtifact.builder()
+            .version("1.0.0-SNAPSHOT")
+            .build();
+
+        String resolved = client.resolveTargetRepositoryId(target, artifact, target.getRepositoryId());
+
+        assertEquals("maven-snapshots", resolved);
+    }
+
+    @Test
+    public void testResolveTargetRepositoryId_snapshotUsesMapping() {
+        Nexus3HttpClient client = new Nexus3HttpClient();
+
+        SyncerConfig.TargetConfig target = new SyncerConfig.TargetConfig();
+        Map<String, String> mapping = new HashMap<>();
+        mapping.put("snapshots", "custom-snapshots");
+        target.setRepositoryMapping(mapping);
+
+        MavenArtifact artifact = MavenArtifact.builder()
+            .version("2.0.0-SNAPSHOT")
+            .build();
+
+        String resolved = client.resolveTargetRepositoryId(target, artifact, "maven-releases");
+
+        assertEquals("custom-snapshots", resolved);
+    }
+
+    @Test
+    public void testResolveTargetRepositoryId_snapshotKeepsExplicitSnapshotRepo() {
+        Nexus3HttpClient client = new Nexus3HttpClient();
+
+        SyncerConfig.TargetConfig target = new SyncerConfig.TargetConfig();
+
+        MavenArtifact artifact = MavenArtifact.builder()
+            .version("2.0.1-SNAPSHOT")
+            .build();
+
+        String resolved = client.resolveTargetRepositoryId(target, artifact, "custom-snapshots");
+
+        assertEquals("custom-snapshots", resolved);
+    }
+
+    @Test
+    public void testResolveTargetRepositoryId_releaseKeepsTarget() {
+        Nexus3HttpClient client = new Nexus3HttpClient();
+
+        SyncerConfig.TargetConfig target = new SyncerConfig.TargetConfig();
+        Map<String, String> mapping = new HashMap<>();
+        mapping.put("snapshots", "custom-snapshots");
+        target.setRepositoryMapping(mapping);
+
+        MavenArtifact artifact = MavenArtifact.builder()
+            .version("2.1.0")
+            .build();
+
+        String resolved = client.resolveTargetRepositoryId(target, artifact, "maven-releases");
+
+        assertEquals("maven-releases", resolved);
     }
 }

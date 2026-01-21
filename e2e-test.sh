@@ -35,6 +35,11 @@ log_info() {
     echo -e "   ${YELLOW}ℹ $1${NC}"
 }
 
+# Convert groupId to path without introducing backslashes
+group_to_path() {
+    printf '%s' "$1" | tr '.' '/'
+}
+
 # Function to deploy artifact to Nexus 2
 deploy_to_nexus2() {
     local REPO=$1
@@ -44,7 +49,7 @@ deploy_to_nexus2() {
     local EXTENSION=$5
     local CONTENT=$6
     
-    local ARTIFACT_PATH="${GROUP_ID//./\/}/$ARTIFACT_ID/$VERSION/$ARTIFACT_ID-$VERSION.$EXTENSION"
+    local ARTIFACT_PATH="$(group_to_path "$GROUP_ID")/$ARTIFACT_ID/$VERSION/$ARTIFACT_ID-$VERSION.$EXTENSION"
     local URL="$NEXUS2_URL/content/repositories/$REPO/$ARTIFACT_PATH"
     
     local STATUS=$(curl -s -o /dev/null -w "%{http_code}" \
@@ -69,7 +74,7 @@ verify_in_nexus2() {
     local VERSION=$4
     local EXTENSION=$5
     
-    local ARTIFACT_PATH="${GROUP_ID//./\/}/$ARTIFACT_ID/$VERSION/$ARTIFACT_ID-$VERSION.$EXTENSION"
+    local ARTIFACT_PATH="$(group_to_path "$GROUP_ID")/$ARTIFACT_ID/$VERSION/$ARTIFACT_ID-$VERSION.$EXTENSION"
     local URL="$NEXUS2_URL/content/repositories/$REPO/$ARTIFACT_PATH"
     
     local STATUS=$(curl -s -o /dev/null -w "%{http_code}" "$URL")
@@ -84,7 +89,7 @@ download_from_nexus2() {
     local VERSION=$4
     local EXTENSION=$5
     
-    local ARTIFACT_PATH="${GROUP_ID//./\/}/$ARTIFACT_ID/$VERSION/$ARTIFACT_ID-$VERSION.$EXTENSION"
+    local ARTIFACT_PATH="$(group_to_path "$GROUP_ID")/$ARTIFACT_ID/$VERSION/$ARTIFACT_ID-$VERSION.$EXTENSION"
     local URL="$NEXUS2_URL/content/repositories/$REPO/$ARTIFACT_PATH"
     
     curl -s "$URL"
@@ -104,7 +109,7 @@ push_to_nexus3() {
     
     # Check if this is a SNAPSHOT version - use direct PUT instead of component API
     if [[ "$VERSION" == *"SNAPSHOT"* ]]; then
-        local ARTIFACT_PATH="${GROUP_ID//./\/}/$ARTIFACT_ID/$VERSION/$ARTIFACT_ID-$VERSION.$EXTENSION"
+        local ARTIFACT_PATH="$(group_to_path "$GROUP_ID")/$ARTIFACT_ID/$VERSION/$ARTIFACT_ID-$VERSION.$EXTENSION"
         local URL="$NEXUS3_URL/repository/$REPO/$ARTIFACT_PATH"
         
         local STATUS=$(curl -s -o /dev/null -w "%{http_code}" \
@@ -151,7 +156,7 @@ verify_in_nexus3() {
     local VERSION=$4
     local EXTENSION=$5
     
-    local ARTIFACT_PATH="${GROUP_ID//./\/}/$ARTIFACT_ID/$VERSION/$ARTIFACT_ID-$VERSION.$EXTENSION"
+    local ARTIFACT_PATH="$(group_to_path "$GROUP_ID")/$ARTIFACT_ID/$VERSION/$ARTIFACT_ID-$VERSION.$EXTENSION"
     local URL="$NEXUS3_URL/repository/$REPO/$ARTIFACT_PATH"
     
     local STATUS=$(curl -s -o /dev/null -w "%{http_code}" "$URL")
@@ -354,7 +359,7 @@ else
 fi
 
 # Sources JAR (with classifier)
-SOURCES_PATH="${MULTI_GROUP//./\/}/$MULTI_ARTIFACT/$MULTI_VERSION/$MULTI_ARTIFACT-$MULTI_VERSION-sources.jar"
+SOURCES_PATH="$(group_to_path "$MULTI_GROUP")/$MULTI_ARTIFACT/$MULTI_VERSION/$MULTI_ARTIFACT-$MULTI_VERSION-sources.jar"
 SOURCES_URL="$NEXUS2_URL/content/repositories/releases/$SOURCES_PATH"
 if curl -s -o /dev/null -w "%{http_code}" -u "$NEXUS2_USER:$NEXUS2_PASS" -X PUT -H "Content-Type: application/java-archive" --data "Sources JAR - $TIMESTAMP" "$SOURCES_URL" | grep -qE "20[01]"; then
     log_pass "Deployed sources JAR"
@@ -363,7 +368,7 @@ else
 fi
 
 # Javadoc JAR (with classifier)
-JAVADOC_PATH="${MULTI_GROUP//./\/}/$MULTI_ARTIFACT/$MULTI_VERSION/$MULTI_ARTIFACT-$MULTI_VERSION-javadoc.jar"
+JAVADOC_PATH="$(group_to_path "$MULTI_GROUP")/$MULTI_ARTIFACT/$MULTI_VERSION/$MULTI_ARTIFACT-$MULTI_VERSION-javadoc.jar"
 JAVADOC_URL="$NEXUS2_URL/content/repositories/releases/$JAVADOC_PATH"
 if curl -s -o /dev/null -w "%{http_code}" -u "$NEXUS2_USER:$NEXUS2_PASS" -X PUT -H "Content-Type: application/java-archive" --data "Javadoc JAR - $TIMESTAMP" "$JAVADOC_URL" | grep -qE "20[01]"; then
     log_pass "Deployed javadoc JAR"
