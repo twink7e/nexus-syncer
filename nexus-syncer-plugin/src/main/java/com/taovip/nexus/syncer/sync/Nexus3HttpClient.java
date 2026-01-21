@@ -10,26 +10,23 @@ import org.apache.http.client.config.RequestConfig;
 import org.apache.http.client.methods.CloseableHttpResponse;
 import org.apache.http.client.methods.HttpGet;
 import org.apache.http.client.methods.HttpPost;
-import org.apache.http.entity.ContentType;
-import org.apache.http.entity.mime.MultipartEntityBuilder;
+import org.apache.http.entity.ByteArrayEntity;
 import org.apache.http.impl.client.BasicCredentialsProvider;
 import org.apache.http.impl.client.CloseableHttpClient;
 import org.apache.http.impl.client.HttpClients;
-import org.apache.http.impl.conn.PoolingHttpClientConnectionManager;
 import org.apache.http.util.EntityUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import javax.inject.Inject;
 import javax.inject.Named;
 import javax.inject.Singleton;
 import java.io.Closeable;
 import java.io.EOFException;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.net.SocketException;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.TimeUnit;
 import javax.net.ssl.SSLException;
 
 /**
@@ -60,7 +57,8 @@ public class Nexus3HttpClient implements Closeable {
     
     // Cache of HTTP clients per target (for connection pool reuse)
     private final Map<String, CloseableHttpClient> clientCache = new ConcurrentHashMap<>();
-    private final PoolingHttpClientConnectionManager connectionManager;
+    // Lock for synchronized client creation
+    private final Object clientLock = new Object();
 
     /**
      * Get the singleton instance (lazy initialization)
@@ -77,10 +75,7 @@ public class Nexus3HttpClient implements Closeable {
     }
 
     public Nexus3HttpClient() {
-        // Shared connection manager for all clients
-        connectionManager = new PoolingHttpClientConnectionManager();
-        connectionManager.setMaxTotal(MAX_CONNECTIONS_TOTAL);
-        connectionManager.setDefaultMaxPerRoute(MAX_CONNECTIONS_PER_ROUTE);
+        log.info(">>> Nexus3HttpClient: Initializing HTTP client");
     }
 
     /**
@@ -100,6 +95,7 @@ public class Nexus3HttpClient implements Closeable {
     
     /**
      * Push a Maven artifact to Nexus 3 with explicit target repository
+     * Uses manual multipart body construction to avoid OSGi class loading issues with httpmime
      * 
      * @param target Target Nexus 3 configuration
      * @param artifact Maven artifact with content
@@ -123,53 +119,77 @@ public class Nexus3HttpClient implements Closeable {
         
         String url = target.getUrl() + COMPONENTS_API + "?repository=" + targetRepositoryId;
         
-        log.debug("Pushing artifact to Nexus 3: {} -> {}", artifact.getPath(), url);
+        log.info(">>> HTTP: Pushing artifact to {}", url);
+        log.info(">>> HTTP: Artifact details: groupId={}, artifactId={}, version={}", 
+            artifact.getGroupId(), artifact.getArtifactId(), artifact.getVersion());
         
         CloseableHttpClient httpClient = getOrCreateClient(target);
+        log.info(">>> HTTP: Got HTTP client, entering try block");
         
         try {
+            log.info(">>> HTTP: Creating HttpPost request");
             HttpPost request = new HttpPost(url);
             
-            MultipartEntityBuilder builder = MultipartEntityBuilder.create();
+            // Use manual multipart body construction to avoid OSGi class loading issues
+            log.info(">>> HTTP: Building multipart body manually (avoiding httpmime)");
+            String boundary = "----=_Part_" + System.currentTimeMillis() + "_" + Math.random();
             
-            // Add Maven coordinates
-            builder.addTextBody("maven2.groupId", artifact.getGroupId());
-            builder.addTextBody("maven2.artifactId", artifact.getArtifactId());
-            builder.addTextBody("maven2.version", artifact.getVersion());
+            log.info(">>> HTTP: Adding Maven coordinates");
+            ByteArrayOutputStream baos = new ByteArrayOutputStream();
+            
+            // Add Maven coordinates as form fields
+            writeFormField(baos, boundary, "maven2.groupId", artifact.getGroupId());
+            writeFormField(baos, boundary, "maven2.artifactId", artifact.getArtifactId());
+            writeFormField(baos, boundary, "maven2.version", artifact.getVersion());
+            
+            log.info(">>> HTTP: Adding artifact body: {} bytes, filename={}", 
+                artifact.getContent() != null ? artifact.getContent().length : 0, 
+                artifact.getFilename());
             
             // Add main artifact (JAR, WAR, etc.)
-            builder.addBinaryBody("maven2.asset1", 
-                artifact.getContent(),
-                ContentType.APPLICATION_OCTET_STREAM, 
-                artifact.getFilename());
-            builder.addTextBody("maven2.asset1.extension", artifact.getExtension());
+            writeFilePart(baos, boundary, "maven2.asset1", artifact.getFilename(), 
+                "application/octet-stream", artifact.getContent());
+            writeFormField(baos, boundary, "maven2.asset1.extension", artifact.getExtension());
             
             if (artifact.getClassifier() != null && !artifact.getClassifier().isEmpty()) {
-                builder.addTextBody("maven2.asset1.classifier", artifact.getClassifier());
+                writeFormField(baos, boundary, "maven2.asset1.classifier", artifact.getClassifier());
             }
             
             // Add POM if available
             if (artifact.getPomContent() != null) {
-                builder.addBinaryBody("maven2.asset2",
-                    artifact.getPomContent(),
-                    ContentType.APPLICATION_XML,
-                    artifact.getPomFilename());
-                builder.addTextBody("maven2.asset2.extension", "pom");
+                log.info(">>> HTTP: Adding POM content");
+                writeFilePart(baos, boundary, "maven2.asset2", artifact.getPomFilename(),
+                    "application/xml", artifact.getPomContent());
+                writeFormField(baos, boundary, "maven2.asset2.extension", "pom");
             }
             
-            request.setEntity(builder.build());
+            // Write closing boundary
+            baos.write(("--" + boundary + "--\r\n").getBytes("UTF-8"));
+            baos.flush();
             
+            byte[] multipartBody = baos.toByteArray();
+            log.info(">>> HTTP: Multipart body built, size: {} bytes", multipartBody.length);
+            
+            // Create entity from byte array
+            ByteArrayEntity entity = new ByteArrayEntity(multipartBody);
+            entity.setContentType("multipart/form-data; boundary=" + boundary);
+            
+            request.setEntity(entity);
+            log.info(">>> HTTP: setEntity completed, now executing...");
+            
+            log.info(">>> HTTP: Executing request to {}", url);
             try (CloseableHttpResponse response = httpClient.execute(request)) {
                 int statusCode = response.getStatusLine().getStatusCode();
+                log.info(">>> HTTP: Response status: {}", statusCode);
                 
                 if (statusCode >= 200 && statusCode < 300) {
                     log.info("Successfully pushed artifact: {} to {}", artifact.getPath(), target.getName());
                     return true;
                 } else {
                     String responseBody = "";
-                    HttpEntity entity = response.getEntity();
-                    if (entity != null) {
-                        responseBody = EntityUtils.toString(entity);
+                    HttpEntity responseEntity = response.getEntity();
+                    if (responseEntity != null) {
+                        responseBody = EntityUtils.toString(responseEntity);
                     }
                     log.warn("Failed to push artifact: {} - HTTP {} - {}", 
                         artifact.getPath(), statusCode, responseBody);
@@ -208,6 +228,32 @@ public class Nexus3HttpClient implements Closeable {
             return false;
         }
     }
+    
+    /**
+     * Write a form field to the multipart body
+     */
+    private void writeFormField(ByteArrayOutputStream baos, String boundary, 
+                                String name, String value) throws IOException {
+        baos.write(("--" + boundary + "\r\n").getBytes("UTF-8"));
+        baos.write(("Content-Disposition: form-data; name=\"" + name + "\"\r\n").getBytes("UTF-8"));
+        baos.write("\r\n".getBytes("UTF-8"));
+        baos.write(value.getBytes("UTF-8"));
+        baos.write("\r\n".getBytes("UTF-8"));
+    }
+    
+    /**
+     * Write a file part to the multipart body
+     */
+    private void writeFilePart(ByteArrayOutputStream baos, String boundary,
+                               String name, String filename, String contentType, 
+                               byte[] content) throws IOException {
+        baos.write(("--" + boundary + "\r\n").getBytes("UTF-8"));
+        baos.write(("Content-Disposition: form-data; name=\"" + name + "\"; filename=\"" + filename + "\"\r\n").getBytes("UTF-8"));
+        baos.write(("Content-Type: " + contentType + "\r\n").getBytes("UTF-8"));
+        baos.write("\r\n".getBytes("UTF-8"));
+        baos.write(content);
+        baos.write("\r\n".getBytes("UTF-8"));
+    }
 
     /**
      * Check if Nexus 3 target is reachable
@@ -234,46 +280,74 @@ public class Nexus3HttpClient implements Closeable {
 
     /**
      * Get or create a cached HTTP client for the target
+     * Uses explicit synchronized block instead of computeIfAbsent for better OSGi compatibility
      */
     private CloseableHttpClient getOrCreateClient(SyncerConfig.TargetConfig target) {
         String cacheKey = target.getName() != null ? target.getName() : target.getUrl();
-        return clientCache.computeIfAbsent(cacheKey, k -> createHttpClient(target));
+        log.info(">>> HTTP: Getting client for target: {}", cacheKey);
+        
+        CloseableHttpClient client = clientCache.get(cacheKey);
+        if (client != null) {
+            log.info(">>> HTTP: Using cached client for target: {}", cacheKey);
+            return client;
+        }
+        
+        // Use explicit synchronization instead of computeIfAbsent
+        synchronized (clientLock) {
+            // Double-check after acquiring lock
+            client = clientCache.get(cacheKey);
+            if (client != null) {
+                return client;
+            }
+            
+            log.info(">>> HTTP: Creating new HTTP client for target: {}", cacheKey);
+            try {
+                client = createHttpClient(target);
+                clientCache.put(cacheKey, client);
+                log.info(">>> HTTP: Successfully created HTTP client for target: {}", cacheKey);
+                return client;
+            } catch (Exception e) {
+                log.error(">>> HTTP: Failed to create HTTP client for target: {} - {}", cacheKey, e.getMessage(), e);
+                throw new RuntimeException("Failed to create HTTP client", e);
+            }
+        }
     }
 
     private CloseableHttpClient createHttpClient(SyncerConfig.TargetConfig target) {
+        log.info(">>> HTTP: Building RequestConfig...");
         RequestConfig requestConfig = RequestConfig.custom()
             .setConnectTimeout(CONNECT_TIMEOUT_MS)
             .setSocketTimeout(SOCKET_TIMEOUT_MS)
             .setConnectionRequestTimeout(CONNECTION_REQUEST_TIMEOUT_MS)
             .build();
+        log.info(">>> HTTP: RequestConfig built successfully");
         
         if (target.getUsername() != null && !target.getUsername().isEmpty()) {
+            log.info(">>> HTTP: Setting up credentials for user: {}", target.getUsername());
             CredentialsProvider credentialsProvider = new BasicCredentialsProvider();
             credentialsProvider.setCredentials(AuthScope.ANY,
                 new UsernamePasswordCredentials(target.getUsername(), target.getPassword()));
             
+            log.info(">>> HTTP: Building HttpClient with credentials...");
+            // Create simple client without shared connection manager for OSGi compatibility
             return HttpClients.custom()
-                .setConnectionManager(connectionManager)
-                .setConnectionManagerShared(true)  // Don't close connection manager when client is closed
                 .setDefaultRequestConfig(requestConfig)
                 .setDefaultCredentialsProvider(credentialsProvider)
-                .evictIdleConnections(60, TimeUnit.SECONDS)
                 .build();
         }
         
+        log.info(">>> HTTP: Building HttpClient without credentials...");
         return HttpClients.custom()
-            .setConnectionManager(connectionManager)
-            .setConnectionManagerShared(true)
             .setDefaultRequestConfig(requestConfig)
-            .evictIdleConnections(60, TimeUnit.SECONDS)
             .build();
     }
 
     /**
-     * Close all HTTP clients and the connection manager
+     * Close all HTTP clients
      */
     @Override
     public void close() {
+        log.info(">>> HTTP: Closing all HTTP clients...");
         clientCache.values().forEach(client -> {
             try {
                 client.close();
@@ -282,12 +356,7 @@ public class Nexus3HttpClient implements Closeable {
             }
         });
         clientCache.clear();
-        
-        if (connectionManager != null) {
-            connectionManager.close();
-        }
-        
-        log.info("Nexus3HttpClient closed");
+        log.info(">>> HTTP: All HTTP clients closed");
     }
 }
 
