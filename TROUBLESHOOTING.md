@@ -197,6 +197,15 @@ docker exec nexus2-source rm -rf /sonatype-work/syncer
 docker restart nexus2-source
 ```
 
+#### Cause C: Repository Uses Override Local Storage Location
+If the repository has "Override Local Storage Location" set, Nexus stores artifacts under that custom path
+(for example `file:/data/sonatype-work/nexus/storage/central`) instead of `/sonatype-work/storage/{repositoryId}`.
+Older syncer builds assume the default path and will log `Artifact content not found`.
+
+**Fix**:
+- Use a build that resolves the repository's effective local storage path via Nexus configuration.
+- Or disable the override and keep the default storage layout.
+
 ---
 
 ## Issue #7: Nexus 3 HTTP 400 "Version policy mismatch"
@@ -209,6 +218,35 @@ docker restart nexus2-source
 
 #### Cause A: SNAPSHOT version pushed to release repo
 Nexus 3 enforces repository version policy:
+
+---
+
+## Issue #8: Targets Configured = 0 (Config Not Loaded)
+
+### Symptoms
+- Logs show `>>> Targets configured: 0`
+- No push attempts even though `targets` is configured
+
+### Root Causes & Solutions
+
+#### Cause A: Config directory mismatch (nexus.work points elsewhere)
+```bash
+# Check which directory the plugin is using
+grep "ConfigLoader initialized" /path/to/nexus/logs/nexus.log | tail -5
+# Example output:
+# ConfigLoader initialized with configDir=/sonatype-work/conf, workDir=/sonatype-work
+```
+
+**Fix**: Ensure `nexus.work` points to the real data directory (e.g. `/data/sonatype-work/nexus`).
+Common fixes:
+- Add JVM arg `-Dnexus.work=/data/sonatype-work/nexus`
+- Or set `NEXUS_WORK=/data/sonatype-work/nexus`
+- Or symlink `/sonatype-work -> /data/sonatype-work/nexus`
+
+#### Cause B: Old plugin build without YAML support
+If logs show `Failed to load YAML configuration` or only read `syncer.properties`, the bundle is outdated.
+
+**Fix**: Deploy a bundle that supports YAML (`syncer-config.yaml`/`.yml`) and clear `felix-cache`.
 - `maven-releases`: no `-SNAPSHOT`
 - `maven-snapshots`: must include `-SNAPSHOT`
 

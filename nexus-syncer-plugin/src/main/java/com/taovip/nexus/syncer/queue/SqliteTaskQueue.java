@@ -29,6 +29,7 @@ public class SqliteTaskQueue implements TaskQueue {
     private static final Logger log = LoggerFactory.getLogger(SqliteTaskQueue.class);
     private static final String QUEUE_FILE = "sync_queue.dat";
     private static final String DLQ_FILE = "dlq.dat";
+    private static final long POLL_LOG_INTERVAL_MS = 60_000L;
 
     // Static singleton instance
     private static volatile SqliteTaskQueue INSTANCE;
@@ -38,6 +39,7 @@ public class SqliteTaskQueue implements TaskQueue {
     private final ConcurrentLinkedQueue<SyncTask> processingQueue = new ConcurrentLinkedQueue<>();
     private final ConcurrentLinkedQueue<SyncTask> dlq = new ConcurrentLinkedQueue<>();
     private final AtomicInteger idCounter = new AtomicInteger(0);
+    private long lastPollLogTime = 0L;
     
     // Track for persistence
     private volatile boolean dirty = false;
@@ -70,13 +72,14 @@ public class SqliteTaskQueue implements TaskQueue {
         SyncerConfig config = ConfigLoader.getInstance().getConfig();
         SyncerConfig.QueueConfig queueConfig = config != null ? config.getQueue() : null;
         String configuredPath = queueConfig != null ? queueConfig.getDbPath() : null;
+        String defaultQueueDir = ConfigLoader.getInstance().getWorkDir() + "/syncer";
         
         if (configuredPath != null) {
             // Extract directory from path
             File f = new File(configuredPath);
-            this.queueDir = f.getParent() != null ? f.getParent() : "/sonatype-work/syncer";
+            this.queueDir = f.getParent() != null ? f.getParent() : defaultQueueDir;
         } else {
-            this.queueDir = "/sonatype-work/syncer";
+            this.queueDir = defaultQueueDir;
         }
         
         initQueue();
@@ -203,8 +206,11 @@ public class SqliteTaskQueue implements TaskQueue {
     public synchronized SyncTask poll() {
         // First, check for tasks that are ready to retry
         long now = System.currentTimeMillis();
-        
-        log.info(">>> poll() called. Queue size: {}, Processing size: {}", queue.size(), processingQueue.size());
+
+        if (now - lastPollLogTime >= POLL_LOG_INTERVAL_MS) {
+            log.info(">>> poll() idle. Queue size: {}, Processing size: {}", queue.size(), processingQueue.size());
+            lastPollLogTime = now;
+        }
         
         for (SyncTask task : queue) {
             if (task.getNextRetryTime() <= now) {

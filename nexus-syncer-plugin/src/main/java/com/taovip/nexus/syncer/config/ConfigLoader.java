@@ -2,29 +2,40 @@ package com.taovip.nexus.syncer.config;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.yaml.snakeyaml.Yaml;
+import org.yaml.snakeyaml.constructor.Constructor;
+import org.yaml.snakeyaml.introspector.PropertyUtils;
 
 import javax.inject.Named;
 import javax.inject.Singleton;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Properties;
 
 /**
- * Loads configuration from properties file.
+ * Loads configuration from YAML (preferred) or properties file.
  * 
  * Uses static singleton pattern for compatibility with Nexus 2's Sisu/Guice system.
  * Access via ConfigLoader.getInstance().getConfig()
  * 
- * Simplified version that uses properties format instead of YAML to avoid
- * SnakeYAML classloader issues in OSGi environment.
+ * YAML is preferred to align with docs and examples. Properties format is
+ * supported as a fallback.
  */
 @Singleton
 @Named
 public class ConfigLoader {
 
     private static final Logger log = LoggerFactory.getLogger(ConfigLoader.class);
-    private static final String CONFIG_FILENAME = "syncer.properties";
+    private static final String YAML_CONFIG_FILENAME = "syncer-config.yaml";
+    private static final String YML_CONFIG_FILENAME = "syncer-config.yml";
+    private static final String PROPERTIES_CONFIG_FILENAME = "syncer.properties";
 
     // Static singleton instance
     private static volatile ConfigLoader INSTANCE;
@@ -56,7 +67,7 @@ public class ConfigLoader {
 
     public ConfigLoader() {
         // Default Nexus 2 paths
-        this.workDir = System.getProperty("nexus.work", "/sonatype-work");
+        this.workDir = resolveWorkDir();
         this.configDir = workDir + "/conf";
         log.info("ConfigLoader initialized with configDir={}, workDir={}", configDir, workDir);
     }
@@ -65,6 +76,10 @@ public class ConfigLoader {
     public ConfigLoader(String configDir, String workDir) {
         this.configDir = configDir;
         this.workDir = workDir;
+    }
+
+    public String getWorkDir() {
+        return workDir;
     }
 
     public SyncerConfig getConfig() {
@@ -79,23 +94,76 @@ public class ConfigLoader {
     }
 
     public void loadConfig() {
-        File configFile = new File(configDir, CONFIG_FILENAME);
-        
-        if (!configFile.exists()) {
-            log.info("Configuration file not found: {}. Using defaults.", configFile.getAbsolutePath());
+        File yamlFile = new File(configDir, YAML_CONFIG_FILENAME);
+        File ymlFile = new File(configDir, YML_CONFIG_FILENAME);
+        File propsFile = new File(configDir, PROPERTIES_CONFIG_FILENAME);
+
+        if (yamlFile.exists() || ymlFile.exists()) {
+            File configFile = yamlFile.exists() ? yamlFile : ymlFile;
+            try {
+                config = loadFromYaml(configFile);
+                log.info("Loaded YAML configuration from: {}", configFile.getAbsolutePath());
+                return;
+            } catch (Exception e) {
+                log.error("Failed to load YAML configuration: {}", e.getMessage(), e);
+                // Fallback to properties if present
+            }
+        }
+
+        if (!propsFile.exists()) {
+            log.info("Configuration file not found in {}. Using defaults.", configDir);
             config = createDefaultConfig();
             return;
         }
 
-        try (InputStream is = new FileInputStream(configFile)) {
+        try (InputStream is = new FileInputStream(propsFile)) {
             Properties props = new Properties();
             props.load(is);
             config = loadFromProperties(props);
-            log.info("Loaded configuration from: {}", configFile.getAbsolutePath());
+            log.info("Loaded properties configuration from: {}", propsFile.getAbsolutePath());
         } catch (Exception e) {
-            log.error("Failed to load configuration: {}", e.getMessage(), e);
+            log.error("Failed to load properties configuration: {}", e.getMessage(), e);
             config = createDefaultConfig();
         }
+    }
+
+    private SyncerConfig loadFromYaml(File configFile) throws Exception {
+        byte[] raw = Files.readAllBytes(configFile.toPath());
+        if (raw.length == 0) {
+            throw new IllegalArgumentException("Configuration file is empty");
+        }
+        String yamlText = new String(raw, StandardCharsets.UTF_8);
+
+        SyncerConfig cfg = parseYamlWithRoot(yamlText);
+        if (cfg == null) {
+            cfg = parseYamlWithoutRoot(yamlText);
+        }
+        if (cfg == null) {
+            throw new IllegalArgumentException("Invalid YAML configuration");
+        }
+
+        applyDefaults(cfg);
+        resolvePlaceholders(cfg);
+        return cfg;
+    }
+
+    private SyncerConfig parseYamlWithRoot(String yamlText) {
+        Yaml yaml = buildYaml(SyncerConfigWrapper.class);
+        SyncerConfigWrapper wrapper = yaml.loadAs(yamlText, SyncerConfigWrapper.class);
+        return wrapper != null ? wrapper.getSyncer() : null;
+    }
+
+    private SyncerConfig parseYamlWithoutRoot(String yamlText) {
+        Yaml yaml = buildYaml(SyncerConfig.class);
+        return yaml.loadAs(yamlText, SyncerConfig.class);
+    }
+
+    private Yaml buildYaml(Class<?> rootType) {
+        Constructor constructor = new Constructor(rootType);
+        PropertyUtils propertyUtils = new PropertyUtils();
+        propertyUtils.setSkipMissingProperties(true);
+        constructor.setPropertyUtils(propertyUtils);
+        return new Yaml(constructor);
     }
     
     private SyncerConfig loadFromProperties(Properties props) {
@@ -157,6 +225,68 @@ public class ConfigLoader {
         return cfg;
     }
 
+    private void applyDefaults(SyncerConfig cfg) {
+        if (cfg.getSource() == null) {
+            cfg.setSource(new SyncerConfig.SourceConfig());
+        }
+        if (cfg.getSource().getRepositories() == null || cfg.getSource().getRepositories().isEmpty()) {
+            cfg.getSource().setRepositories(java.util.Arrays.asList("releases", "snapshots"));
+            cfg.setSource(cfg.getSource());
+        }
+        if (cfg.getQueue() == null) {
+            cfg.setQueue(new SyncerConfig.QueueConfig());
+        }
+        if (cfg.getQueue().getDbPath() == null || cfg.getQueue().getDbPath().isEmpty()) {
+            cfg.getQueue().setDbPath(workDir + "/syncer/queue.db");
+        }
+        if (cfg.getTargets() == null) {
+            cfg.setTargets(java.util.Collections.emptyList());
+        }
+    }
+
+    private void resolvePlaceholders(SyncerConfig cfg) {
+        if (cfg == null) {
+            return;
+        }
+        if (cfg.getSource() != null) {
+            cfg.getSource().setUrl(resolveProperty(cfg.getSource().getUrl()));
+            List<String> repos = cfg.getSource().getRepositories();
+            if (repos != null) {
+                List<String> resolved = new ArrayList<>(repos.size());
+                for (String repo : repos) {
+                    resolved.add(resolveProperty(repo));
+                }
+                cfg.getSource().setRepositories(resolved);
+                cfg.setSource(cfg.getSource());
+            }
+        }
+        if (cfg.getQueue() != null) {
+            cfg.getQueue().setDbPath(resolveProperty(cfg.getQueue().getDbPath()));
+            cfg.getQueue().setType(resolveProperty(cfg.getQueue().getType()));
+        }
+        if (cfg.getTargets() != null) {
+            for (SyncerConfig.TargetConfig target : cfg.getTargets()) {
+                if (target == null) {
+                    continue;
+                }
+                target.setName(resolveProperty(target.getName()));
+                target.setUrl(resolveProperty(target.getUrl()));
+                target.setRepositoryId(resolveProperty(target.getRepositoryId()));
+                target.setUsername(resolveProperty(target.getUsername()));
+                target.setPassword(resolveProperty(target.getPassword()));
+                target.setFormat(resolveProperty(target.getFormat()));
+                Map<String, String> mapping = target.getRepositoryMapping();
+                if (mapping != null && !mapping.isEmpty()) {
+                    Map<String, String> resolved = new LinkedHashMap<>();
+                    for (Map.Entry<String, String> entry : mapping.entrySet()) {
+                        resolved.put(resolveProperty(entry.getKey()), resolveProperty(entry.getValue()));
+                    }
+                    target.setRepositoryMapping(resolved);
+                }
+            }
+        }
+    }
+
     private String resolveProperty(String value) {
         if (value == null) return null;
         
@@ -178,5 +308,26 @@ public class ConfigLoader {
         envMatcher.appendTail(sb);
         
         return sb.toString();
+    }
+
+    private static String resolveWorkDir() {
+        String resolved = System.getProperty("nexus.work");
+        if (resolved == null || resolved.trim().isEmpty()) {
+            resolved = System.getProperty("nexus-work");
+        }
+        if (resolved == null || resolved.trim().isEmpty()) {
+            resolved = System.getenv("NEXUS_WORK");
+        }
+        if (resolved == null || resolved.trim().isEmpty()) {
+            resolved = "/sonatype-work";
+        }
+        return resolved;
+    }
+
+    public static class SyncerConfigWrapper {
+        private SyncerConfig syncer;
+
+        public SyncerConfig getSyncer() { return syncer; }
+        public void setSyncer(SyncerConfig syncer) { this.syncer = syncer; }
     }
 }

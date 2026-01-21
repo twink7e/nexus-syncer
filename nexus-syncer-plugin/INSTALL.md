@@ -143,6 +143,12 @@ docker cp target/plugin-bundle/nexus-syncer-plugin-1.0.0-SNAPSHOT \
 # Docker 安装 (挂载卷)
 /nexus-data/conf/syncer-config.yaml
 ```
+也支持：
+- `syncer-config.yml`
+- `syncer.properties` (旧格式，优先级最低)
+
+> 配置目录由 `nexus.work` 决定。如果日志显示 `configDir=/sonatype-work/conf`，
+> 请设置 `-Dnexus.work=/data/sonatype-work/nexus` 或 `NEXUS_WORK` 并重启。
 
 ### 4. 重启 Nexus 2
 
@@ -166,28 +172,26 @@ docker restart nexus2-container
 ```yaml
 # syncer-config.yaml
 
-# 是否启用同步功能
-enabled: true
+syncer:
+  # 源 Nexus 2 配置
+  source:
+    url: "http://localhost:8181/nexus"
+    # 需要同步的仓库列表
+    repositories:
+      - "releases"
+      - "snapshots"
+      - "thirdparty"
 
-# 源 Nexus 2 配置
-source:
-  url: "http://localhost:8181/nexus"
-  # 需要同步的仓库列表
-  repositories:
-    - "releases"
-    - "snapshots"
-    - "thirdparty"
-
-# 目标 Nexus 3 配置 (支持多个目标)
-targets:
-  - name: "nexus3-primary"
-    url: "http://nexus3.example.com:8081"
-    username: "admin"
-    password: "admin123"
-    repositoryId: "maven-releases"
-    # 仓库映射规则 (可选)
-    repositoryMapping:
-      releases: "maven-releases"
+  # 目标 Nexus 3 配置 (支持多个目标)
+  targets:
+    - name: "nexus3-primary"
+      url: "http://nexus3.example.com:8081"
+      username: "admin"
+      password: "admin123"
+      repositoryId: "maven-releases"
+      # 仓库映射规则 (可选)
+      repositoryMapping:
+        releases: "maven-releases"
       snapshots: "maven-snapshots"
       thirdparty: "maven-thirdparty"
     # 超时设置 (毫秒)

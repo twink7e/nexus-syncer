@@ -41,6 +41,12 @@ cp syncer-config.yaml.example \
    $NEXUS_HOME/sonatype-work/nexus/conf/syncer-config.yaml
 # 编辑配置文件，填入实际的 Nexus 地址和认证信息
 ```
+配置目录由 `nexus.work` 决定。如果不确定路径，查看日志：
+`ConfigLoader initialized with configDir=...`
+支持的配置文件：
+- `syncer-config.yaml` (推荐)
+- `syncer-config.yml`
+- `syncer.properties` (兼容旧格式，优先级最低)
 
 4. 重启 Nexus 2
 

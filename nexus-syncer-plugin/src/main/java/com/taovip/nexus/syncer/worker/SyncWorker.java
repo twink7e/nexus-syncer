@@ -7,7 +7,13 @@ import com.taovip.nexus.syncer.model.SyncTask;
 import com.taovip.nexus.syncer.monitor.SyncProgressMonitor;
 import com.taovip.nexus.syncer.queue.SqliteTaskQueue;
 import com.taovip.nexus.syncer.queue.TaskQueue;
+import com.taovip.nexus.syncer.storage.RepositoryRegistryHolder;
 import com.taovip.nexus.syncer.sync.Nexus3HttpClient;
+import org.sonatype.nexus.proxy.LocalStorageException;
+import org.sonatype.nexus.proxy.NoSuchRepositoryException;
+import org.sonatype.nexus.proxy.ResourceStoreRequest;
+import org.sonatype.nexus.proxy.registry.RepositoryRegistry;
+import org.sonatype.nexus.proxy.repository.Repository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -15,6 +21,9 @@ import javax.inject.Named;
 import javax.inject.Singleton;
 import java.io.File;
 import java.io.IOException;
+import java.net.URI;
+import java.net.URISyntaxException;
+import java.net.URL;
 import java.nio.file.Files;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -275,8 +284,25 @@ public class SyncWorker {
         }
         
         // Read directly from Nexus 2 repository storage
-        // Nexus 2 stores artifacts at: /sonatype-work/storage/{repoId}/{path}
-        String storagePath = "/sonatype-work/storage/" + repoId + path;
+        String normalizedPath = normalizePath(path);
+        if (normalizedPath == null) {
+            return null;
+        }
+        String requestPath = normalizedPath.startsWith("/") ? normalizedPath : "/" + normalizedPath;
+
+        File resolvedFile = resolveLocalStorageFile(repoId, requestPath);
+        if (resolvedFile != null && resolvedFile.isFile()) {
+            try {
+                log.debug("Loading artifact from resolved storage: {}", resolvedFile.getAbsolutePath());
+                return Files.readAllBytes(resolvedFile.toPath());
+            } catch (IOException e) {
+                log.warn("Could not read artifact from resolved storage: {}", resolvedFile.getAbsolutePath(), e);
+            }
+        }
+
+        // Fallback to default storage location: ${nexus.work}/storage/{repoId}/{path}
+        String storageRoot = getStorageRoot();
+        String storagePath = storageRoot + "/" + repoId + requestPath;
         
         try {
             File file = new File(storagePath);
@@ -291,7 +317,7 @@ public class SyncWorker {
         }
         
         // Fallback: try alternative path format
-        String altStoragePath = "/sonatype-work/storage/" + repoId + "/" + path.substring(1);
+        String altStoragePath = storageRoot + "/" + repoId + "/" + requestPath.substring(1);
         try {
             File file = new File(altStoragePath);
             if (file.exists() && file.isFile()) {
@@ -303,6 +329,42 @@ public class SyncWorker {
         }
         
         return null;
+    }
+
+    private String getStorageRoot() {
+        String workDir = ConfigLoader.getInstance().getWorkDir();
+        return workDir + "/storage";
+    }
+
+    private File resolveLocalStorageFile(String repoId, String requestPath) {
+        RepositoryRegistry registry = RepositoryRegistryHolder.getRepositoryRegistry();
+        if (registry == null) {
+            return null;
+        }
+
+        try {
+            Repository repository = registry.getRepository(repoId);
+            ResourceStoreRequest request = new ResourceStoreRequest(requestPath);
+            URL url = repository.getLocalStorage().getAbsoluteUrlFromBase(repository, request);
+            if (url == null || !"file".equalsIgnoreCase(url.getProtocol())) {
+                return null;
+            }
+            return fileFromUrl(url);
+        } catch (NoSuchRepositoryException e) {
+            log.warn("Repository not found while resolving storage path: {}", repoId);
+        } catch (LocalStorageException e) {
+            log.warn("Failed to resolve local storage path for {}{}", repoId, requestPath, e);
+        }
+        return null;
+    }
+
+    private File fileFromUrl(URL url) {
+        try {
+            URI uri = url.toURI();
+            return new File(uri);
+        } catch (URISyntaxException e) {
+            return new File(url.getPath());
+        }
     }
     
     /**

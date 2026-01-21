@@ -8,15 +8,24 @@ set -e
 
 PLUGIN_NAME="nexus-syncer-plugin"
 VERSION="1.0.0-SNAPSHOT"
-BUNDLE_DIR="target/plugin-bundle/${PLUGIN_NAME}-${VERSION}"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PROJECT_DIR="${SCRIPT_DIR}"
+BUNDLE_DIR="${PROJECT_DIR}/target/bundle/${PLUGIN_NAME}-${VERSION}"
 
 echo "========================================="
 echo "  Building Nexus 2 Plugin Bundle"
 echo "========================================="
 
+# Always run from plugin directory
+cd "$PROJECT_DIR"
+
 # Check Java version
 if [[ -z "$JAVA_HOME" ]]; then
     export JAVA_HOME=$(/usr/libexec/java_home -v 1.8 2>/dev/null || echo "")
+fi
+if [[ -z "$JAVA_HOME" ]]; then
+    echo "Error: Java 8 not found. Please install Java 8."
+    exit 1
 fi
 echo "JAVA_HOME: $JAVA_HOME"
 
@@ -39,20 +48,21 @@ fi
 
 echo ""
 echo "Step 1: Clean and compile..."
-$MVN clean package -Dmaven.test.skip=true $SETTINGS_ARGS
+JAVA_HOME="$JAVA_HOME" $MVN clean package -Dmaven.test.skip=true -Denforcer.skip=true $SETTINGS_ARGS
 
 echo ""
 echo "Step 2: Copy dependencies..."
-$MVN dependency:copy-dependencies -DoutputDirectory=target/deps -DincludeScope=provided $SETTINGS_ARGS
+JAVA_HOME="$JAVA_HOME" $MVN dependency:copy-dependencies -DoutputDirectory=target/deps -DincludeScope=provided -Denforcer.skip=true $SETTINGS_ARGS
 
 echo ""
 echo "Step 3: Create bundle directory structure..."
-rm -rf target/plugin-bundle
+rm -rf "${PROJECT_DIR}/target/bundle"
 mkdir -p "${BUNDLE_DIR}/META-INF"
+mkdir -p "${BUNDLE_DIR}/META-INF/nexus"
 
 echo ""
 echo "Step 4: Copy plugin JAR..."
-cp "target/${PLUGIN_NAME}-${VERSION}.jar" "${BUNDLE_DIR}/"
+cp "${PROJECT_DIR}/target/${PLUGIN_NAME}-${VERSION}.jar" "${BUNDLE_DIR}/"
 
 echo ""
 echo "Step 5: Copy runtime dependency JARs..."
@@ -69,8 +79,8 @@ RUNTIME_DEPS=(
 )
 
 for jar in "${RUNTIME_DEPS[@]}"; do
-    if [[ -f "target/deps/${jar}" ]]; then
-        cp "target/deps/${jar}" "${BUNDLE_DIR}/"
+    if [[ -f "${PROJECT_DIR}/target/deps/${jar}" ]]; then
+        cp "${PROJECT_DIR}/target/deps/${jar}" "${BUNDLE_DIR}/"
         echo "  Copied: ${jar}"
     else
         echo "  Warning: ${jar} not found!"
@@ -79,7 +89,7 @@ done
 
 echo ""
 echo "Step 6: Extract plugin.xml from JAR..."
-unzip -j "target/${PLUGIN_NAME}-${VERSION}.jar" META-INF/nexus/plugin.xml -d "${BUNDLE_DIR}/"
+unzip -j "${PROJECT_DIR}/target/${PLUGIN_NAME}-${VERSION}.jar" META-INF/nexus/plugin.xml -d "${BUNDLE_DIR}/META-INF/nexus"
 
 echo ""
 echo "Step 7: Create OSGI MANIFEST.MF..."
@@ -98,14 +108,15 @@ Bundle-Version: ${VERSION//-SNAPSHOT/.SNAPSHOT}
 Bundle-ClassPath: ${CLASSPATH}
 Require-Bundle: org.sonatype.nexus.plugin-api;resolution:=optional,org.sonatype.nexus.plugins.nexus-restlet1x-plugin;bundle-version=2.14.15
 Bundle-ManifestVersion: 2
-Export-Package: com.taovip.nexus.syncer,com.taovip.nexus.syncer.config,com.taovip.nexus.syncer.event,com.taovip.nexus.syncer.queue,com.taovip.nexus.syncer.sync,com.taovip.nexus.syncer.worker,com.taovip.nexus.syncer.monitor,com.taovip.nexus.syncer.maintenance,com.taovip.nexus.syncer.rest,com.taovip.nexus.syncer.model
+Export-Package: com.taovip.nexus.syncer,com.taovip.nexus.syncer.config,com.taovip.nexus.syncer.event,com.taovip.nexus.syncer.queue,com.taovip.nexus.syncer.sync,com.taovip.nexus.syncer.worker,com.taovip.nexus.syncer.monitor,com.taovip.nexus.syncer.maintenance,com.taovip.nexus.syncer.rest,com.taovip.nexus.syncer.model,com.taovip.nexus.syncer.storage
 
 EOF
 
 echo ""
-echo "Step 8: Create bundle ZIP..."
-cd target/plugin-bundle
-zip -r "../${PLUGIN_NAME}-${VERSION}-bundle.zip" "${PLUGIN_NAME}-${VERSION}"
+echo "Step 8: Create bundle ZIP and TAR.GZ..."
+cd "${PROJECT_DIR}/target/bundle"
+zip -r "../${PLUGIN_NAME}-${VERSION}-bundle.zip" "${PLUGIN_NAME}-${VERSION}" > /dev/null
+tar -czf "../${PLUGIN_NAME}-${VERSION}.tar.gz" "${PLUGIN_NAME}-${VERSION}"
 cd - > /dev/null
 
 echo ""
@@ -113,10 +124,12 @@ echo "========================================="
 echo "  Bundle created successfully!"
 echo "========================================="
 echo ""
-echo "Output: target/${PLUGIN_NAME}-${VERSION}-bundle.zip"
+echo "Output:"
+echo "  target/${PLUGIN_NAME}-${VERSION}-bundle.zip"
+echo "  target/${PLUGIN_NAME}-${VERSION}.tar.gz"
 echo ""
 echo "Bundle contents:"
-unzip -l "target/${PLUGIN_NAME}-${VERSION}-bundle.zip" | tail -15
+unzip -l "${PROJECT_DIR}/target/${PLUGIN_NAME}-${VERSION}-bundle.zip" | tail -15
 echo ""
 echo "To deploy:"
 echo "  1. Upload: scp target/${PLUGIN_NAME}-${VERSION}-bundle.zip user@nexus-server:/tmp/"
