@@ -56,6 +56,7 @@ Nexus 2 (EventBus)
 
 - Nexus 2.14.x (plugin runtime)
 - Nexus 3.x (target)
+- Tested with Nexus 2.14.15-01 and Nexus 3.64.0-04
 - Java 8
 - Maven 3.0.5 (build)
   - Newer Maven/Java may fail with the Nexus 2 plugin packaging lifecycle.

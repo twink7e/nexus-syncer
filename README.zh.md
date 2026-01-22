@@ -43,6 +43,7 @@ Nexus 2 (EventBus)
 
 - Nexus 2.14.x（插件运行）
 - Nexus 3.x（目标端）
+- 已测试版本：Nexus 2.14.15-01、Nexus 3.64.0-04
 - Java 8
 - Maven 3.0.5（构建）
   - 使用更新版本 Maven/Java 可能无法通过 Nexus 2 插件打包流程。
