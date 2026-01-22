@@ -27,7 +27,6 @@ Nexus 2 (EventBus)
 - `scripts/`: build/deploy helpers and workflow scripts
 - `monitor-ui/`: lightweight queue monitor UI
 - `docker-compose.yml`: local Nexus 2/3 containers for E2E
-- `nexus-oss-src/`, `nexus-replication-plugin-reference/`: reference codebases
 
 ## Documentation
 

@@ -27,7 +27,6 @@ Nexus 2 (EventBus)
 - `scripts/`：构建、部署与测试脚本
 - `monitor-ui/`：轻量队列监控 UI
 - `docker-compose.yml`：本地 Nexus 2/3 容器编排
-- `nexus-oss-src/`、`nexus-replication-plugin-reference/`：参考源码
 
 ## 文档索引
 

@@ -1,8 +1,0 @@
-org.sonatype.nexus.plugins.siesta.internal.UiContributorImpl
-org.sonatype.nexus.plugins.siesta.InvalidConfigurationExceptionMapper
-org.sonatype.nexus.plugins.siesta.internal.LogConfigurationCustomizerImpl
-org.sonatype.nexus.plugins.siesta.AuthorizationExceptionMapper
-org.sonatype.nexus.plugins.siesta.ErrorStatusRuntimeExceptionMapper
-org.sonatype.nexus.plugins.siesta.SiestaModule
-org.sonatype.nexus.plugins.siesta.NoSuchRepositoryExceptionMapper
-org.sonatype.nexus.plugins.siesta.SiestaPlugin
