@@ -58,7 +58,7 @@ export JAVA_HOME=$(/usr/libexec/java_home -v 1.8)
     -DoutputDirectory=target/deps -DincludeScope=provided
 
 # 创建 bundle 目录
-mkdir -p target/plugin-bundle/nexus-syncer-plugin-1.0.0-SNAPSHOT/META-INF
+mkdir -p target/plugin-bundle/nexus-syncer-plugin-1.0.0-SNAPSHOT/META-INF/nexus
 
 # 复制 JAR 文件
 cp target/nexus-syncer-plugin-1.0.0-SNAPSHOT.jar \
@@ -75,7 +75,7 @@ cp target/nexus-syncer-plugin-1.0.0-SNAPSHOT.jar \
 # 提取 plugin.xml
 unzip -j target/nexus-syncer-plugin-1.0.0-SNAPSHOT.jar \
    META-INF/nexus/plugin.xml \
-   -d target/plugin-bundle/nexus-syncer-plugin-1.0.0-SNAPSHOT/
+   -d target/plugin-bundle/nexus-syncer-plugin-1.0.0-SNAPSHOT/META-INF/nexus
 
 # 创建 OSGI MANIFEST.MF (关键!)
 cat > target/plugin-bundle/nexus-syncer-plugin-1.0.0-SNAPSHOT/META-INF/MANIFEST.MF << 'EOF'
@@ -83,7 +83,7 @@ Manifest-Version: 1.0
 Bundle-SymbolicName: com.taovip.nexus.nexus-syncer-plugin
 Bundle-Version: 1.0.0.SNAPSHOT
 Bundle-ClassPath: nexus-syncer-plugin-1.0.0-SNAPSHOT.jar,sqlite-jdbc-3.36.0.3.jar,snakeyaml-1.29.jar,jersey-client-1.19.jar,jersey-core-1.19.jar,httpmime-4.5.13.jar,httpclient-4.5.13.jar,httpcore-4.3.3.jar,commons-codec-1.8.jar
-Require-Bundle: org.sonatype.nexus.plugin-api;resolution:=optional
+Require-Bundle: org.sonatype.nexus.plugin-api;resolution:=optional,org.sonatype.nexus.plugins.nexus-restlet1x-plugin;bundle-version=2.14.15
 Bundle-ManifestVersion: 2
 Export-Package: com.taovip.nexus.syncer,com.taovip.nexus.syncer.config,com.taovip.nexus.syncer.event,com.taovip.nexus.syncer.queue,com.taovip.nexus.syncer.sync,com.taovip.nexus.syncer.worker
 
@@ -101,8 +101,9 @@ zip -r ../nexus-syncer-plugin-1.0.0-SNAPSHOT-bundle.zip nexus-syncer-plugin-1.0.
 ```
 nexus-syncer-plugin-1.0.0-SNAPSHOT/
 ├── META-INF/
-│   └── MANIFEST.MF          # OSGI Bundle 头 (必须!)
-├── plugin.xml               # Nexus 插件元数据
+│   ├── MANIFEST.MF          # OSGI Bundle 头 (必须!)
+│   └── nexus/
+│       └── plugin.xml       # Nexus 插件元数据
 ├── nexus-syncer-plugin-1.0.0-SNAPSHOT.jar
 ├── sqlite-jdbc-3.36.0.3.jar
 ├── snakeyaml-1.29.jar
@@ -196,44 +197,44 @@ syncer:
       # 仓库映射规则 (可选)
       repositoryMapping:
         releases: "maven-releases"
-      snapshots: "maven-snapshots"
-      thirdparty: "maven-thirdparty"
-    # 超时设置 (毫秒)
-    connectionTimeout: 30000
-    socketTimeout: 60000
+        snapshots: "maven-snapshots"
+        thirdparty: "maven-thirdparty"
+      # 超时设置 (毫秒)
+      connectionTimeout: 30000
+      socketTimeout: 60000
 
-  - name: "nexus3-backup"
-    url: "http://nexus3-backup.example.com:8081"
-    username: "admin"
-    password: "backup123"
-    repositoryId: "maven-releases"
+    - name: "nexus3-backup"
+      url: "http://nexus3-backup.example.com:8081"
+      username: "admin"
+      password: "backup123"
+      repositoryId: "maven-releases"
 
-# 工作线程配置
-worker:
-  # 并发线程数
-  threads: 4
-  # 最大重试次数
-  maxRetries: 3
-  # 重试退避时间 (毫秒)
-  retryBackoffMs: 5000
-  # 队列轮询间隔 (毫秒)
-  pollIntervalMs: 1000
+  # 工作线程配置
+  worker:
+    # 并发线程数
+    threads: 4
+    # 最大重试次数
+    maxRetries: 3
+    # 重试退避时间 (毫秒)
+    retryBackoffMs: 5000
+    # 队列轮询间隔 (毫秒)
+    pollIntervalMs: 1000
 
-# 队列配置
-queue:
-  # 队列文件路径（用于定位目录）
-  dbPath: "/nexus-data/syncer-queue.db"
+  # 队列配置
+  queue:
+    # 队列文件路径（用于定位目录）
+    dbPath: "/nexus-data/syncer-queue.db"
 
-# 维护配置（预留，当前版本未启用）
-maintenance:
-  # 是否启用自动维护
-  enabled: true
-  # DLQ 保留天数
-  dlqRetentionDays: 30
-  # VACUUM 间隔 (小时) - 预留字段
-  vacuumIntervalHours: 24
-  # 数据库大小警告阈值 (字节) - 预留字段
-  dbSizeWarningThreshold: 1073741824  # 1GB
+  # 维护配置（预留，当前版本未启用）
+  maintenance:
+    # 是否启用自动维护
+    enabled: true
+    # DLQ 保留天数
+    dlqRetentionDays: 30
+    # VACUUM 间隔 (小时) - 预留字段
+    vacuumIntervalHours: 24
+    # 数据库大小警告阈值 (字节) - 预留字段
+    dbSizeWarningThreshold: 1073741824  # 1GB
 ```
 
 ### 配置项详解
@@ -337,16 +338,17 @@ http://localhost:8181/nexus/service/local/syncer/console
 
 | 方法 | 路径 | 说明 |
 |-----|------|------|
-| GET | `/syncer/status` | 获取插件状态 |
-| GET | `/syncer/dlq?limit=100` | 获取死信队列任务 |
+| GET | `/service/local/syncer/status` | 获取插件状态 |
+| GET | `/service/local/syncer/dlq?limit=100` | 获取死信队列任务 |
 
 ### 管理接口
 
 | 方法 | 路径 | 说明 |
 |-----|------|------|
-| POST | `/syncer/dlq/retry/{id}` | 重试单个 DLQ 任务 |
-| POST | `/syncer/dlq/retry-all` | 重试所有 DLQ 任务 |
-| DELETE | `/syncer/dlq/{id}` | 删除 DLQ 任务 |
+| POST | `/service/local/syncer/dlq/{id}/retry` | 重试单个 DLQ 任务 |
+| POST | `/service/local/syncer/dlq/retry-all` | 重试所有 DLQ 任务 |
+| DELETE | `/service/local/syncer/dlq/{id}` | 删除 DLQ 任务 |
+| DELETE | `/service/local/syncer/dlq` | 清空 DLQ |
 
 ---
 
@@ -381,8 +383,8 @@ http://localhost:8181/nexus/service/local/syncer/console
 # 检查 Nexus 3 连接
 curl -u admin:password http://nexus3:8081/service/rest/v1/status
 
-# 重启同步工作线程
-curl -X POST http://localhost:8181/nexus/service/local/syncer/worker/restart
+# 重启 Nexus 2 以重新初始化工作线程
+systemctl restart nexus
 ```
 
 #### 2. DLQ 任务过多

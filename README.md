@@ -9,7 +9,7 @@ cross-region replication and migration, with event-driven sync, retries, and DLQ
 - Automatic retries with exponential backoff and DLQ tracking
 - Persistent queue on disk (survives restarts)
 - Snapshot/release routing with repository mapping
-- Status API and web console (includes DLQ actions)
+- Status API and web console (DLQ actions + recent success search/details)
 
 ## How It Works
 
@@ -21,12 +21,44 @@ Nexus 2 (EventBus)
    -> Nexus 3 HTTP PUT
 ```
 
+## Project Layout
+
+- `nexus-syncer-plugin/`: main Nexus 2 plugin code and tests
+- `scripts/`: build/deploy helpers and workflow scripts
+- `monitor-ui/`: lightweight queue monitor UI
+- `docker-compose.yml`: local Nexus 2/3 containers for E2E
+- `nexus-oss-src/`, `nexus-replication-plugin-reference/`: reference codebases
+
+## Documentation
+
+- `README.zh.md`: Chinese overview
+- `DEPLOY.md`: deployment guide (Nexus 2 + Nexus 3)
+- `nexus-syncer-plugin/INSTALL.md`: installation + configuration details
+- `E2E-TESTING.md`: end-to-end testing guide
+- `TROUBLESHOOTING.md`: common issues and fixes
+- `nexus-syncer-plugin/LOGGING.md`: logging configuration
+- `CONTRIBUTING.md`: contribution guidelines
+
+## Sync Behavior
+
+- Event-driven: tasks are created when Nexus 2 receives a hosted artifact.
+- Routing:
+  - SNAPSHOT versions route to `repositoryMapping.snapshots` if present, else to a snapshot-like repo, else `maven-snapshots`.
+  - Releases use `repositoryId` or explicit mapping for the source repo.
+- Storage resolution:
+  - Reads the effective repository storage path (supports "Override Local Storage Location").
+  - Falls back to `${nexus.work}/storage/{repoId}` if needed.
+- Retries:
+  - Failed pushes are retried with exponential backoff.
+  - After max retries, tasks go to DLQ.
+
 ## Requirements
 
 - Nexus 2.14.x (plugin runtime)
 - Nexus 3.x (target)
 - Java 8
 - Maven 3.0.5 (build)
+  - Newer Maven/Java may fail with the Nexus 2 plugin packaging lifecycle.
 
 ## Quick Start
 
@@ -46,6 +78,18 @@ unzip -o target/nexus-syncer-plugin-1.0.0-SNAPSHOT-bundle.zip \
 
 > The config directory is derived from `nexus.work` (fallbacks: `nexus-work`, `NEXUS_WORK`).
 > Check logs for `ConfigLoader initialized with configDir=...`.
+
+## Build From Source
+
+```bash
+cd nexus-syncer-plugin
+./build-bundle.sh
+```
+
+For local deployment to a Dockerized Nexus 2 instance:
+```bash
+./scripts/deploy-plugin.sh
+```
 
 ## Configuration
 
@@ -110,6 +154,7 @@ Console:
 http://<nexus2>/nexus/service/local/syncer/console
 ```
 Includes a "recent successes" table for the latest synced artifacts.
+Click a row to view details (ID + GAV + version + target list), and use the search box to filter recent successes.
 
 Key endpoints:
 - `GET /service/local/syncer/status`
@@ -120,6 +165,7 @@ Key endpoints:
 - `DELETE /service/local/syncer/dlq`
 
 `/syncer/status` includes a `recentSuccesses` array (latest entries, most recent first).
+Each entry includes `id`, `repositoryId`, `path`, `targets`, and parsed `groupId/artifactId/version` when available.
 
 ## Scripts
 
@@ -127,6 +173,37 @@ Key endpoints:
 - Smoke/E2E: `integration-test.sh`, `e2e-test.sh`, `snapshot-test.sh`
 - Queue monitoring: `monitor.sh`, `monitor-ui/server.sh`
   - Note: these tools assume the legacy SQLite queue layout and are not compatible with the current file-based queue.
+
+## Testing
+
+### Local Docker E2E
+```bash
+docker-compose up -d
+./e2e-test.sh
+```
+
+### Unit Tests
+```bash
+cd nexus-syncer-plugin
+mvn test
+```
+Note: use Maven 3.0.5 and Java 8 for the Nexus 2 plugin lifecycle.
+
+### Smoke Test (Nexus 2 only)
+```bash
+./integration-test.sh
+```
+
+### Snapshot/Concurrency Coverage
+```bash
+./snapshot-test.sh
+```
+
+### Manual Validation Checklist
+- Verify plugin loads and logs: `ConfigLoader initialized with configDir=...`
+- Confirm status API: `GET /service/local/syncer/status`
+- Push a release and a snapshot artifact to Nexus 2
+- Confirm Nexus 3 has both artifacts in the expected repositories
 
 ## Storage Override Support
 
@@ -137,6 +214,10 @@ Nexus APIs. This avoids "artifact content not found" errors when storage is not 
 
 See `TROUBLESHOOTING.md` for common issues and fixes.
 
+## Contributing
+
+See `CONTRIBUTING.md` for guidelines and the testing checklist.
+
 ## License
 
-MIT
+MIT. See `LICENSE`.

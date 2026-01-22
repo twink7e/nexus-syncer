@@ -14,7 +14,7 @@ cd nexus-syncer-plugin
 ### 2.1 停止 Nexus
 
 ```bash
-# 在杭州 Nexus 服务器上执行
+# 在 Nexus 2 服务器上执行
 cd /path/to/nexus
 ./bin/nexus stop
 ```
@@ -58,7 +58,7 @@ tail -f /path/to/sonatype-work/nexus/logs/nexus.log | grep -i syncer
 # Nexus Syncer Plugin Configuration
 
 syncer:
-  # 源 Nexus 2 配置 (杭州)
+  # 源 Nexus 2 配置
   source:
     url: http://localhost:8081/nexus
     repositories:
@@ -66,20 +66,20 @@ syncer:
       - snapshots     # 快照版仓库
       - thirdparty    # 第三方依赖仓库
 
-  # 目标 Nexus 3 配置 (新加坡)
+  # 目标 Nexus 3 配置
   targets:
-    - name: singapore-releases
-      url: https://nexus-sg.your-company.com
+    - name: nexus3-releases
+      url: https://nexus3.example.com
       repositoryId: maven-releases    # Nexus 3 中的仓库名
       username: sync-admin
-      password: ${env:NEXUS_SG_PASSWORD}  # 使用环境变量
+      password: ${env:NEXUS3_PASSWORD}  # 使用环境变量
       format: maven2
 
-    - name: singapore-snapshots
-      url: https://nexus-sg.your-company.com
+    - name: nexus3-snapshots
+      url: https://nexus3.example.com
       repositoryId: maven-snapshots
       username: sync-admin
-      password: ${env:NEXUS_SG_PASSWORD}
+      password: ${env:NEXUS3_PASSWORD}
       format: maven2
 
   # 同步线程配置
@@ -98,10 +98,10 @@ syncer:
 
 | 配置项 | 说明 | 示例值 |
 |--------|------|--------|
-| `targets[].url` | 新加坡 Nexus 3 地址 | `https://nexus-sg.company.com` |
+| `targets[].url` | Nexus 3 地址 | `https://nexus3.example.com` |
 | `targets[].repositoryId` | 目标仓库 ID | `maven-releases` |
 | `targets[].username` | 认证用户名 | `sync-admin` |
-| `targets[].password` | 认证密码 (支持环境变量) | `${env:NEXUS_SG_PASSWORD}` |
+| `targets[].password` | 认证密码 (支持环境变量) | `${env:NEXUS3_PASSWORD}` |
 | `worker.threads` | 同步线程数 | `4` |
 | `worker.maxRetries` | 失败重试次数 | `5` |
 
@@ -109,18 +109,18 @@ syncer:
 
 ```bash
 # 在 Nexus 启动脚本或系统环境中设置
-export NEXUS_SG_PASSWORD="your-password-here"
+export NEXUS3_PASSWORD="your-password-here"
 ```
 
 或者在 Nexus 启动脚本 (`bin/nexus`) 中添加:
 ```bash
-NEXUS_SG_PASSWORD="your-password-here"
-export NEXUS_SG_PASSWORD
+NEXUS3_PASSWORD="your-password-here"
+export NEXUS3_PASSWORD
 ```
 
-## 4. 在 Nexus 3 (新加坡) 创建用户
+## 4. 在 Nexus 3 创建用户
 
-登录新加坡 Nexus 3 管理界面:
+登录 Nexus 3 管理界面:
 
 1. **Security** → **Users** → **Create local user**
 2. User ID: `sync-admin`
@@ -148,7 +148,7 @@ INFO  [syncer] - Syncer plugin started successfully
 
 浏览器访问:
 ```
-http://杭州nexus地址:8081/nexus/service/local/syncer/console
+http://nexus2.example.com:8081/nexus/service/local/syncer/console
 ```
 
 ### 5.3 检查健康状态
@@ -170,7 +170,7 @@ curl -u admin:admin123 \
 
 ## 6. 测试同步
 
-### 6.1 上传测试构件到杭州 Nexus 2
+### 6.1 上传测试构件到 Nexus 2
 
 ```bash
 mvn deploy:deploy-file \
@@ -180,21 +180,21 @@ mvn deploy:deploy-file \
   -Dpackaging=jar \
   -Dfile=test.jar \
   -DrepositoryId=releases \
-  -Durl=http://杭州nexus:8081/nexus/content/repositories/releases
+  -Durl=http://nexus2.example.com:8081/nexus/content/repositories/releases
 ```
 
 ### 6.2 检查同步状态
 
 ```bash
 # 查看队列状态
-curl http://杭州nexus:8081/nexus/service/local/syncer/status
+curl http://nexus2.example.com:8081/nexus/service/local/syncer/status
 ```
 
-### 6.3 验证新加坡 Nexus 3
+### 6.3 验证 Nexus 3
 
 ```bash
 curl -u sync-admin:password \
-  https://nexus-sg.company.com/service/rest/v1/search?repository=maven-releases&group=com.test
+  https://nexus3.example.com/service/rest/v1/search?repository=maven-releases&group=com.test
 ```
 
 ## 7. 故障排查
@@ -203,7 +203,7 @@ curl -u sync-admin:password \
 
 1. 检查 DLQ:
    ```bash
-   curl http://杭州nexus:8081/nexus/service/local/syncer/dlq
+   curl http://nexus2.example.com:8081/nexus/service/local/syncer/dlq
    ```
 
 2. 查看错误日志:
@@ -213,19 +213,19 @@ curl -u sync-admin:password \
 
 3. 重推失败任务:
    ```bash
-   curl -X POST http://杭州nexus:8081/nexus/service/local/syncer/dlq/retry-all
+   curl -X POST http://nexus2.example.com:8081/nexus/service/local/syncer/dlq/retry-all
    ```
 
-### 问题: 连接新加坡 Nexus 失败
+### 问题: 连接 Nexus 3 失败
 
 1. 测试网络连通性:
    ```bash
-   curl -v https://nexus-sg.company.com/service/rest/v1/status
+   curl -v https://nexus3.example.com/service/rest/v1/status
    ```
 
 2. 验证认证:
    ```bash
-   curl -u sync-admin:password https://nexus-sg.company.com/service/rest/v1/status
+   curl -u sync-admin:password https://nexus3.example.com/service/rest/v1/status
    ```
 
 ### 问题: 队列积压

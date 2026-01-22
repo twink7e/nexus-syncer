@@ -17,10 +17,10 @@
 ## 架构
 
 ```
-杭州 Nexus 2 ──(EventBus)──→ 同步插件 ──(REST API)──→ 新加坡 Nexus 3
+Nexus 2 ──(EventBus)──→ Syncer 插件 ──(REST API)──→ Nexus 3
                               │
                               ├── SyncEventListener (事件监听)
-                              ├── SqliteTaskQueue (任务队列)
+                              ├── SqliteTaskQueue (文件队列实现)
                               ├── SyncWorker (同步线程)
                               └── Nexus3HttpClient (HTTP 推送)
 ```
@@ -64,7 +64,7 @@ syncer:
       - snapshots
 
   targets:
-    - name: singapore
+    - name: nexus3-primary
       url: http://nexus3:8081
       repositoryId: releases
       username: sync-user
