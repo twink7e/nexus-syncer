@@ -237,7 +237,7 @@ public class SyncWorker {
             if (allSuccess) {
                 taskQueue.complete(task);
                 if (progressMonitor != null) {
-                    progressMonitor.recordSuccess(repoId, path, targetLabels);
+                    progressMonitor.recordSuccess(task.getId(), repoId, path, targetLabels);
                 }
                 log.info("Synced: {}/{}", repoId, path);
             } else {

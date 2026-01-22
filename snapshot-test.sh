@@ -4,12 +4,13 @@
 
 set -e
 
-NEXUS2_URL="http://localhost:8181/nexus"
-NEXUS3_URL="http://localhost:8082"
-NEXUS2_USER="admin"
-NEXUS2_PASS="admin123"
-NEXUS3_USER="admin"
-NEXUS3_PASS="admin123"
+# Required env: NEXUS2_USER, NEXUS2_PASSWORD, NEXUS3_USER, NEXUS3_PASSWORD. Optional: NEXUS2_URL, NEXUS3_URL.
+NEXUS2_URL="${NEXUS2_URL:-http://localhost:8181/nexus}"
+NEXUS3_URL="${NEXUS3_URL:-http://localhost:8082}"
+: "${NEXUS2_USER:?Set NEXUS2_USER}"
+: "${NEXUS2_PASSWORD:?Set NEXUS2_PASSWORD}"
+: "${NEXUS3_USER:?Set NEXUS3_USER}"
+: "${NEXUS3_PASSWORD:?Set NEXUS3_PASSWORD}"
 
 TIMESTAMP=$(date +%s)
 PASSED=0
@@ -60,7 +61,7 @@ deploy_to_nexus2() {
     local URL="$NEXUS2_URL/content/repositories/$REPO/$ARTIFACT_PATH"
     
     local STATUS=$(curl -s -o /dev/null -w "%{http_code}" \
-        -u "$NEXUS2_USER:$NEXUS2_PASS" \
+        -u "$NEXUS2_USER:$NEXUS2_PASSWORD" \
         -X PUT \
         -H "Content-Type: application/octet-stream" \
         --data "$CONTENT" \
@@ -99,7 +100,7 @@ push_to_nexus3() {
     echo "$CONTENT" > "$TEMP_FILE"
     
     local STATUS=$(curl -s -o /dev/null -w "%{http_code}" \
-        -u "$NEXUS3_USER:$NEXUS3_PASS" \
+        -u "$NEXUS3_USER:$NEXUS3_PASSWORD" \
         -X PUT \
         -H "Content-Type: application/octet-stream" \
         --data-binary "@$TEMP_FILE" \

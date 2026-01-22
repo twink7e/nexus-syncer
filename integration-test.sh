@@ -4,9 +4,10 @@
 
 set -e
 
-NEXUS2_URL="http://localhost:8181/nexus"
-NEXUS2_USER="admin"
-NEXUS2_PASSWORD="admin123"
+# Required env: NEXUS2_USER, NEXUS2_PASSWORD. Optional: NEXUS2_URL.
+NEXUS2_URL="${NEXUS2_URL:-http://localhost:8181/nexus}"
+: "${NEXUS2_USER:?Set NEXUS2_USER}"
+: "${NEXUS2_PASSWORD:?Set NEXUS2_PASSWORD}"
 
 # Colors
 GREEN='\033[0;32m'
@@ -95,4 +96,4 @@ echo -e "${GREEN}========================================${NC}"
 echo -e "\nOpen console to see sync progress:"
 echo -e "${BLUE}  ${NEXUS2_URL}/service/local/syncer/console${NC}"
 echo -e "\nMonitor status with:"
-echo -e "${BLUE}  watch -n 2 'curl -s -u admin:admin123 ${NEXUS2_URL}/service/local/syncer/status'${NC}"
+echo -e "${BLUE}  watch -n 2 'curl -s -u <user>:<password> ${NEXUS2_URL}/service/local/syncer/status'${NC}"

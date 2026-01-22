@@ -22,7 +22,7 @@
       <id>admin</id>
       <firstName>Administrator</firstName>
       <lastName>User</lastName>
-      <!-- admin123 -->
+      <!-- default password redacted -->
       <password>f865b53623b121fd34ee5426c792e5c33af8c227</password>
       <status>active</status>
       <email>changeme@yourcompany.com</email>

@@ -80,7 +80,7 @@ syncer:
 
 ### 状态查询
 ```bash
-curl -u admin:admin123 http://nexus2:8081/nexus/service/local/syncer/status
+curl -u <user>:<password> http://nexus2:8081/nexus/service/local/syncer/status
 ```
 
 响应：

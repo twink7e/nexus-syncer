@@ -40,7 +40,7 @@ public class NetworkResilienceIT {
         target.setUrl("http://localhost:" + wireMockServer.port());
         target.setRepositoryId("maven-releases");
         target.setUsername("admin");
-        target.setPassword("admin123");
+        target.setPassword("test-password");
     }
 
     @After

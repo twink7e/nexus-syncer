@@ -30,7 +30,7 @@ public class Nexus3HttpClientIT {
         target.setUrl("http://localhost:" + wireMockRule.port());
         target.setRepositoryId("releases");
         target.setUsername("admin");
-        target.setPassword("admin123");
+        target.setPassword("test-password");
     }
 
     @Test

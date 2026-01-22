@@ -8,7 +8,7 @@ This document captures specific issues encountered during development and their 
 
 ### Symptoms
 ```bash
-$ curl -u admin:admin123 http://localhost:8181/nexus/service/local/syncer/status
+$ curl -u <user>:<password> http://localhost:8181/nexus/service/local/syncer/status
 # Returns: 404 - Not Found
 ```
 
@@ -277,7 +277,7 @@ If the response `Content-Type` is `application/xml`, the browser XML parser fail
 **Fix**:
 ```bash
 # Expect text/html;charset=UTF-8
-curl -I -u admin:admin123 http://localhost:8181/nexus/service/local/syncer/console
+curl -I -u <user>:<password> http://localhost:8181/nexus/service/local/syncer/console
 ```
 If not HTML, ensure the console resource returns `text/html` and restart Nexus.
 
@@ -302,7 +302,7 @@ docker logs nexus2-source --since 5m 2>&1 | grep -E "\>\>\>"
 docker logs nexus2-source --since 10m 2>&1 | grep -iE "error|exception|failed"
 
 # Queue status
-curl -s -u admin:admin123 http://localhost:8181/nexus/service/local/syncer/status
+curl -s -u <user>:<password> http://localhost:8181/nexus/service/local/syncer/status
 
 # Bundle structure
 docker exec nexus2-source ls -laR \

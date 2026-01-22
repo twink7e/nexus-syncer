@@ -195,6 +195,9 @@ public class SqliteTaskQueue implements TaskQueue {
 
     @Override
     public synchronized void enqueue(SyncTask task) {
+        if (task == null || task.getPath() == null) {
+            throw new IllegalArgumentException("Task path is required");
+        }
         task.setId((long) idCounter.incrementAndGet());
         task.setStatus(SyncTask.STATUS_PENDING);
         queue.add(task);
@@ -234,6 +237,9 @@ public class SqliteTaskQueue implements TaskQueue {
 
     @Override
     public synchronized void requeue(SyncTask task) {
+        if (task == null || task.getId() == null || task.getId() <= 0) {
+            return;
+        }
         processingQueue.remove(task);
         task.setStatus(SyncTask.STATUS_PENDING);
         queue.add(task);
@@ -263,6 +269,9 @@ public class SqliteTaskQueue implements TaskQueue {
 
     @Override
     public List<SyncTask> getDlqTasks(int limit) {
+        if (limit <= 0) {
+            return new ArrayList<>();
+        }
         List<SyncTask> list = new ArrayList<>(dlq);
         return list.subList(0, Math.min(limit, list.size()));
     }
@@ -328,6 +337,11 @@ public class SqliteTaskQueue implements TaskQueue {
     public long getDatabaseSizeBytes() {
         File queueFile = new File(queueDir, QUEUE_FILE);
         File dlqFile = new File(queueDir, DLQ_FILE);
+        if (dirty || !queueFile.exists() || !dlqFile.exists()) {
+            persistQueue();
+            persistDlq();
+            dirty = false;
+        }
         long size = 0;
         if (queueFile.exists()) size += queueFile.length();
         if (dlqFile.exists()) size += dlqFile.length();

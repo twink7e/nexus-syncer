@@ -251,7 +251,7 @@ public class MaintenanceSchedulerTest {
     @Test
     public void testSchedulerWithNullConfig() {
         try {
-            MaintenanceScheduler nullConfigScheduler = new MaintenanceScheduler(taskQueue, null);
+            MaintenanceScheduler nullConfigScheduler = new MaintenanceScheduler(taskQueue, (SyncerConfig.MaintenanceConfig) null);
             nullConfigScheduler.runCleanupNow();
             fail("Expected NullPointerException");
         } catch (NullPointerException e) {

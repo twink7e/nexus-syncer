@@ -16,6 +16,7 @@ import org.slf4j.LoggerFactory;
 
 import javax.inject.Named;
 import javax.inject.Singleton;
+import java.util.Collections;
 import java.util.Set;
 
 /**
@@ -42,6 +43,12 @@ public class SyncEventListener implements EventSubscriber {
         this.config = ConfigLoader.getInstance().getConfig();
         this.monitoredRepositories = config.getRepositorySet();
         log.info("SyncEventListener initialized by Sisu, monitoring repositories: {}", monitoredRepositories);
+    }
+
+    SyncEventListener(TaskQueue taskQueue, SyncerConfig config) {
+        this.taskQueue = taskQueue;
+        this.config = config;
+        this.monitoredRepositories = config != null ? config.getRepositorySet() : java.util.Collections.emptySet();
     }
     
     /**

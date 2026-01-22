@@ -4,9 +4,11 @@
 
 set -e
 
-NEXUS2_URL="http://172.16.124.202:8000/nexus"
-NEXUS2_USER="ypadmin"
-NEXUS2_PASSWORD="-uM4bqohTRt7"
+## Required env: NEXUS2_USER, NEXUS2_PASSWORD. Optional: NEXUS2_URL, NEXUS2_SSH_HOST.
+NEXUS2_URL="${NEXUS2_URL:-http://localhost:8181/nexus}"
+: "${NEXUS2_USER:?Set NEXUS2_USER}"
+: "${NEXUS2_PASSWORD:?Set NEXUS2_PASSWORD}"
+NEXUS2_SSH_HOST="${NEXUS2_SSH_HOST:-}"
 
 # Colors
 GREEN='\033[0;32m'
@@ -100,7 +102,11 @@ deploy_artifact "releases" "com/test" "syncer-test-lib" "$RELEASE_VERSION" "$TEM
 
 echo -e "\n${YELLOW}4. Checking Nexus 2 logs for sync events...${NC}"
 echo -e "  Run on Nexus 2 server:"
-echo -e "  ${GREEN}ssh root@172.16.124.202 'tail -20 /data/sonatype-work/nexus/logs/nexus.log | grep -i syncer'${NC}"
+if [[ -n "$NEXUS2_SSH_HOST" ]]; then
+    echo -e "  ${GREEN}ssh ${NEXUS2_SSH_HOST} 'tail -20 /data/sonatype-work/nexus/logs/nexus.log | grep -i syncer'${NC}"
+else
+    echo -e "  ${GREEN}ssh <nexus2-host> 'tail -20 /data/sonatype-work/nexus/logs/nexus.log | grep -i syncer'${NC}"
+fi
 
 echo -e "\n${YELLOW}5. Verifying deployed artifacts...${NC}"
 echo -e "  Snapshot: ${NEXUS2_URL}/content/repositories/snapshots/com/test/syncer-test-lib/${SNAPSHOT_VERSION}/"

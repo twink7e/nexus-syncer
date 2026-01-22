@@ -28,6 +28,9 @@ nexus3-data/
 *.db
 *.dat
 
+# Local test credentials
+test-artifacts/settings.xml
+
 # Temporary files
 *.tmp
 *.bak

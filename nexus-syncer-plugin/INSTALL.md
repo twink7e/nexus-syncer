@@ -192,7 +192,7 @@ syncer:
     - name: "nexus3-primary"
       url: "http://nexus3.example.com:8081"
       username: "admin"
-      password: "admin123"
+      password: "${env:NEXUS3_PASSWORD}"
       repositoryId: "maven-releases"
       # 仓库映射规则 (可选)
       repositoryMapping:
@@ -206,7 +206,7 @@ syncer:
     - name: "nexus3-backup"
       url: "http://nexus3-backup.example.com:8081"
       username: "admin"
-      password: "backup123"
+      password: "${env:NEXUS3_BACKUP_PASSWORD}"
       repositoryId: "maven-releases"
 
   # 工作线程配置
@@ -381,7 +381,7 @@ http://localhost:8181/nexus/service/local/syncer/console
 **解决方案**:
 ```bash
 # 检查 Nexus 3 连接
-curl -u admin:password http://nexus3:8081/service/rest/v1/status
+curl -u <user>:<password> http://nexus3:8081/service/rest/v1/status
 
 # 重启 Nexus 2 以重新初始化工作线程
 systemctl restart nexus

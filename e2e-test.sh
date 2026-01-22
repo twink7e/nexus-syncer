@@ -4,12 +4,13 @@
 
 set -e
 
-NEXUS2_URL="http://localhost:8181/nexus"
-NEXUS3_URL="http://localhost:8082"
-NEXUS2_USER="admin"
-NEXUS2_PASS="admin123"
-NEXUS3_USER="admin"
-NEXUS3_PASS="admin123"
+# Required env: NEXUS2_USER, NEXUS2_PASSWORD, NEXUS3_USER, NEXUS3_PASSWORD. Optional: NEXUS2_URL, NEXUS3_URL.
+NEXUS2_URL="${NEXUS2_URL:-http://localhost:8181/nexus}"
+NEXUS3_URL="${NEXUS3_URL:-http://localhost:8082}"
+: "${NEXUS2_USER:?Set NEXUS2_USER}"
+: "${NEXUS2_PASSWORD:?Set NEXUS2_PASSWORD}"
+: "${NEXUS3_USER:?Set NEXUS3_USER}"
+: "${NEXUS3_PASSWORD:?Set NEXUS3_PASSWORD}"
 
 TIMESTAMP=$(date +%s)
 PASSED=0
@@ -53,7 +54,7 @@ deploy_to_nexus2() {
     local URL="$NEXUS2_URL/content/repositories/$REPO/$ARTIFACT_PATH"
     
     local STATUS=$(curl -s -o /dev/null -w "%{http_code}" \
-        -u "$NEXUS2_USER:$NEXUS2_PASS" \
+        -u "$NEXUS2_USER:$NEXUS2_PASSWORD" \
         -X PUT \
         -H "Content-Type: application/octet-stream" \
         --data "$CONTENT" \
@@ -113,7 +114,7 @@ push_to_nexus3() {
         local URL="$NEXUS3_URL/repository/$REPO/$ARTIFACT_PATH"
         
         local STATUS=$(curl -s -o /dev/null -w "%{http_code}" \
-            -u "$NEXUS3_USER:$NEXUS3_PASS" \
+            -u "$NEXUS3_USER:$NEXUS3_PASSWORD" \
             -X PUT \
             -H "Content-Type: application/octet-stream" \
             --data-binary "@$TEMP_FILE" \
@@ -129,7 +130,7 @@ push_to_nexus3() {
     else
         # For release versions, use component API
         local STATUS=$(curl -s -o /dev/null -w "%{http_code}" \
-            -u "$NEXUS3_USER:$NEXUS3_PASS" \
+            -u "$NEXUS3_USER:$NEXUS3_PASSWORD" \
             -X POST \
             -F "maven2.groupId=$GROUP_ID" \
             -F "maven2.artifactId=$ARTIFACT_ID" \
@@ -361,7 +362,7 @@ fi
 # Sources JAR (with classifier)
 SOURCES_PATH="$(group_to_path "$MULTI_GROUP")/$MULTI_ARTIFACT/$MULTI_VERSION/$MULTI_ARTIFACT-$MULTI_VERSION-sources.jar"
 SOURCES_URL="$NEXUS2_URL/content/repositories/releases/$SOURCES_PATH"
-if curl -s -o /dev/null -w "%{http_code}" -u "$NEXUS2_USER:$NEXUS2_PASS" -X PUT -H "Content-Type: application/java-archive" --data "Sources JAR - $TIMESTAMP" "$SOURCES_URL" | grep -qE "20[01]"; then
+if curl -s -o /dev/null -w "%{http_code}" -u "$NEXUS2_USER:$NEXUS2_PASSWORD" -X PUT -H "Content-Type: application/java-archive" --data "Sources JAR - $TIMESTAMP" "$SOURCES_URL" | grep -qE "20[01]"; then
     log_pass "Deployed sources JAR"
 else
     log_fail "Failed to deploy sources JAR"
@@ -370,7 +371,7 @@ fi
 # Javadoc JAR (with classifier)
 JAVADOC_PATH="$(group_to_path "$MULTI_GROUP")/$MULTI_ARTIFACT/$MULTI_VERSION/$MULTI_ARTIFACT-$MULTI_VERSION-javadoc.jar"
 JAVADOC_URL="$NEXUS2_URL/content/repositories/releases/$JAVADOC_PATH"
-if curl -s -o /dev/null -w "%{http_code}" -u "$NEXUS2_USER:$NEXUS2_PASS" -X PUT -H "Content-Type: application/java-archive" --data "Javadoc JAR - $TIMESTAMP" "$JAVADOC_URL" | grep -qE "20[01]"; then
+if curl -s -o /dev/null -w "%{http_code}" -u "$NEXUS2_USER:$NEXUS2_PASSWORD" -X PUT -H "Content-Type: application/java-archive" --data "Javadoc JAR - $TIMESTAMP" "$JAVADOC_URL" | grep -qE "20[01]"; then
     log_pass "Deployed javadoc JAR"
 else
     log_fail "Failed to deploy javadoc JAR"

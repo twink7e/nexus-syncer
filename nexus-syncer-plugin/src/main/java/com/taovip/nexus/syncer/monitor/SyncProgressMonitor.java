@@ -1,5 +1,6 @@
 package com.taovip.nexus.syncer.monitor;
 
+import com.taovip.nexus.syncer.model.MavenArtifact;
 import com.taovip.nexus.syncer.queue.SqliteTaskQueue;
 import com.taovip.nexus.syncer.queue.TaskQueue;
 import org.slf4j.Logger;
@@ -66,6 +67,16 @@ public class SyncProgressMonitor {
         });
         this.startTime = System.currentTimeMillis();
     }
+
+    SyncProgressMonitor(TaskQueue taskQueue) {
+        this.taskQueue = taskQueue;
+        this.scheduler = Executors.newSingleThreadScheduledExecutor(r -> {
+            Thread t = new Thread(r, "sync-progress-monitor");
+            t.setDaemon(true);
+            return t;
+        });
+        this.startTime = System.currentTimeMillis();
+    }
     
     /**
      * Start monitoring (logs stats every 30 seconds)
@@ -108,6 +119,13 @@ public class SyncProgressMonitor {
      * Record a successful sync with task details.
      */
     public void recordSuccess(String repositoryId, String path, List<String> targets) {
+        recordSuccess(null, repositoryId, path, targets);
+    }
+
+    /**
+     * Record a successful sync with task ID and details.
+     */
+    public void recordSuccess(Long taskId, String repositoryId, String path, List<String> targets) {
         totalSynced.incrementAndGet();
         if (repositoryId == null && path == null) {
             return;
@@ -125,7 +143,25 @@ public class SyncProgressMonitor {
             targetLabel = joined.toString();
         }
 
-        SyncSuccess success = new SyncSuccess(repositoryId, path, targetLabel, System.currentTimeMillis());
+        MavenArtifact artifact = MavenArtifact.fromPath(repositoryId, path);
+        String groupId = artifact != null ? artifact.getGroupId() : null;
+        String artifactId = artifact != null ? artifact.getArtifactId() : null;
+        String version = artifact != null ? artifact.getVersion() : null;
+        String classifier = artifact != null ? artifact.getClassifier() : null;
+        String extension = artifact != null ? artifact.getExtension() : null;
+
+        SyncSuccess success = new SyncSuccess(
+            taskId,
+            repositoryId,
+            path,
+            targetLabel,
+            System.currentTimeMillis(),
+            groupId,
+            artifactId,
+            version,
+            classifier,
+            extension
+        );
         synchronized (recentSuccesses) {
             recentSuccesses.addFirst(success);
             while (recentSuccesses.size() > RECENT_SUCCESS_LIMIT) {
@@ -234,21 +270,41 @@ public class SyncProgressMonitor {
      * Recent success record for UI.
      */
     public static class SyncSuccess {
+        private final Long id;
         private final String repositoryId;
         private final String path;
         private final String targets;
         private final long timestamp;
+        private final String groupId;
+        private final String artifactId;
+        private final String version;
+        private final String classifier;
+        private final String extension;
 
-        public SyncSuccess(String repositoryId, String path, String targets, long timestamp) {
+        public SyncSuccess(Long id, String repositoryId, String path, String targets, long timestamp,
+                           String groupId, String artifactId, String version,
+                           String classifier, String extension) {
+            this.id = id;
             this.repositoryId = repositoryId;
             this.path = path;
             this.targets = targets;
             this.timestamp = timestamp;
+            this.groupId = groupId;
+            this.artifactId = artifactId;
+            this.version = version;
+            this.classifier = classifier;
+            this.extension = extension;
         }
 
+        public Long getId() { return id; }
         public String getRepositoryId() { return repositoryId; }
         public String getPath() { return path; }
         public String getTargets() { return targets; }
         public long getTimestamp() { return timestamp; }
+        public String getGroupId() { return groupId; }
+        public String getArtifactId() { return artifactId; }
+        public String getVersion() { return version; }
+        public String getClassifier() { return classifier; }
+        public String getExtension() { return extension; }
     }
 }

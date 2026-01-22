@@ -38,7 +38,7 @@ public class SyncerDlqPlexusResourceTest {
     }
 
     @Test
-    public void testListEmptyDlq() {
+    public void testListEmptyDlq() throws Exception {
         SyncerDlqPlexusResource resource = new SyncerDlqPlexusResource();
         Request request = newRequest("http://localhost/service/local/syncer/dlq?limit=50");
         Response response = new Response(request);
@@ -50,7 +50,7 @@ public class SyncerDlqPlexusResourceTest {
     }
 
     @Test
-    public void testRetryAll() {
+    public void testRetryAll() throws Exception {
         enqueueFailedTask("/path/to/a.jar");
         enqueueFailedTask("/path/to/b.jar");
 
@@ -65,7 +65,7 @@ public class SyncerDlqPlexusResourceTest {
     }
 
     @Test
-    public void testRetrySingle() {
+    public void testRetrySingle() throws Exception {
         SyncTask task = enqueueFailedTask("/path/to/retry.jar");
 
         SyncerDlqPlexusResource resource = new SyncerDlqPlexusResource();
@@ -79,7 +79,7 @@ public class SyncerDlqPlexusResourceTest {
     }
 
     @Test
-    public void testDeleteSingle() {
+    public void testDeleteSingle() throws Exception {
         SyncTask task = enqueueFailedTask("/path/to/delete.jar");
 
         SyncerDlqPlexusResource resource = new SyncerDlqPlexusResource();

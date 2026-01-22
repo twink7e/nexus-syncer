@@ -154,7 +154,7 @@ http://nexus2.example.com:8081/nexus/service/local/syncer/console
 ### 5.3 检查健康状态
 
 ```bash
-curl -u admin:admin123 \
+curl -u <user>:<password> \
   http://localhost:8081/nexus/service/local/syncer/status
 ```
 
@@ -193,7 +193,7 @@ curl http://nexus2.example.com:8081/nexus/service/local/syncer/status
 ### 6.3 验证 Nexus 3
 
 ```bash
-curl -u sync-admin:password \
+curl -u <user>:<password> \
   https://nexus3.example.com/service/rest/v1/search?repository=maven-releases&group=com.test
 ```
 
@@ -225,7 +225,7 @@ curl -u sync-admin:password \
 
 2. 验证认证:
    ```bash
-   curl -u sync-admin:password https://nexus3.example.com/service/rest/v1/status
+   curl -u <user>:<password> https://nexus3.example.com/service/rest/v1/status
    ```
 
 ### 问题: 队列积压

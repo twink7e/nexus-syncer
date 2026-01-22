@@ -44,9 +44,9 @@ public class EndToEndIT {
     
     // Default credentials
     private static final String NEXUS2_USER = "admin";
-    private static final String NEXUS2_PASS = "admin123";
+    private static final String NEXUS2_PASS = "test-password";
     private static final String NEXUS3_USER = "admin";
-    private static final String NEXUS3_PASS = "admin123";  // You need to get this from Nexus 3 initial setup
+    private static final String NEXUS3_PASS = "test-password";  // You need to get this from Nexus 3 initial setup
     
     private CloseableHttpClient httpClient;
     private TaskQueue taskQueue;

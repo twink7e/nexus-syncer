@@ -4,7 +4,7 @@ import com.taovip.nexus.syncer.config.SyncerConfig;
 import com.taovip.nexus.syncer.model.MavenArtifact;
 import com.taovip.nexus.syncer.model.SyncTask;
 import com.taovip.nexus.syncer.queue.TaskQueue;
-import com.taovip.nexus.syncer.rest.SyncerAdminResource;
+import com.taovip.nexus.syncer.monitor.SyncProgressMonitor;
 import com.taovip.nexus.syncer.sync.Nexus3HttpClient;
 import org.junit.After;
 import org.junit.Before;
@@ -33,7 +33,7 @@ public class SyncWorkerTest {
     private Nexus3HttpClient httpClient;
     
     @Mock
-    private SyncerAdminResource adminResource;
+    private SyncProgressMonitor progressMonitor;
     
     private SyncerConfig config;
     private SyncWorker syncWorker;
@@ -55,10 +55,10 @@ public class SyncWorkerTest {
         target.setUrl("http://test-nexus3:8081");
         target.setRepositoryId("releases");
         target.setUsername("admin");
-        target.setPassword("admin123");
+        target.setPassword("test-password");
         config.setTargets(Arrays.asList(target));
         
-        syncWorker = new SyncWorker(taskQueue, httpClient, config, adminResource);
+        syncWorker = new SyncWorker(taskQueue, httpClient, config, progressMonitor);
     }
     
     @After
@@ -112,7 +112,7 @@ public class SyncWorkerTest {
         
         // Then
         verify(taskQueue).complete(task);
-        verify(adminResource).recordSuccess();
+        verify(progressMonitor).recordSuccess(eq(task.getId()), eq(task.getRepositoryId()), eq(task.getPath()), anyList());
     }
     
     @Test
@@ -174,7 +174,7 @@ public class SyncWorkerTest {
         
         // Then - should move to DLQ
         verify(taskQueue).moveToDlq(eq(task), anyString());
-        verify(adminResource).recordFailure();
+        verify(progressMonitor).recordFailure();
     }
     
     @Test

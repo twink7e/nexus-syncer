@@ -142,10 +142,16 @@ public class SyncerStatusPlexusResource extends AbstractPlexusResource {
                 json.append(',');
             }
             json.append('{')
+                .append("\"id\":").append(success.getId() != null ? success.getId() : "null").append(',')
                 .append("\"repositoryId\":\"").append(escapeJson(success.getRepositoryId())).append("\",")
                 .append("\"path\":\"").append(escapeJson(success.getPath())).append("\",")
                 .append("\"targets\":\"").append(escapeJson(success.getTargets())).append("\",")
-                .append("\"timestamp\":").append(success.getTimestamp())
+                .append("\"timestamp\":").append(success.getTimestamp()).append(',')
+                .append("\"groupId\":\"").append(escapeJson(success.getGroupId())).append("\",")
+                .append("\"artifactId\":\"").append(escapeJson(success.getArtifactId())).append("\",")
+                .append("\"version\":\"").append(escapeJson(success.getVersion())).append("\",")
+                .append("\"classifier\":\"").append(escapeJson(success.getClassifier())).append("\",")
+                .append("\"extension\":\"").append(escapeJson(success.getExtension())).append("\"")
                 .append('}');
             count++;
         }

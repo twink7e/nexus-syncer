@@ -40,6 +40,15 @@ export JAVA_HOME=$(/usr/libexec/java_home -v 1.8)
 MVN="/tmp/apache-maven-3.0.5/bin/mvn"
 ```
 
+### Credentials
+Set these before running scripts:
+```bash
+export NEXUS2_USER="your-user"
+export NEXUS2_PASSWORD="your-password"
+export NEXUS3_USER="your-user"
+export NEXUS3_PASSWORD="your-password"
+```
+
 ---
 
 ## Bundle Deployment
@@ -134,7 +143,7 @@ sleep 60
 docker logs nexus2-source 2>&1 | grep -E "syncer-plugin.*ACTIVATE"
 
 # Check Status API responds
-curl -s -u admin:admin123 http://localhost:8181/nexus/service/local/syncer/status
+curl -s -u <user>:<password> http://localhost:8181/nexus/service/local/syncer/status
 ```
 
 ---
@@ -154,14 +163,14 @@ This script:
 ### Manual Test Flow
 ```bash
 # 1. Check initial status
-curl -s -u admin:admin123 http://localhost:8181/nexus/service/local/syncer/status
+curl -s -u <user>:<password> http://localhost:8181/nexus/service/local/syncer/status
 
 # 2. Deploy a test artifact to Nexus 2
 cd test-artifacts
 mvn deploy -DaltDeploymentRepository=nexus2::default::http://localhost:8181/nexus/content/repositories/releases
 
 # 3. Monitor status (should show pending increasing)
-watch -n 2 'curl -s -u admin:admin123 http://localhost:8181/nexus/service/local/syncer/status'
+watch -n 2 'curl -s -u <user>:<password> http://localhost:8181/nexus/service/local/syncer/status'
 
 # 4. Check logs for sync activity
 docker logs nexus2-source --since 1m 2>&1 | grep -E "\>\>\>"
@@ -185,25 +194,25 @@ Capabilities:
 Use these endpoints for automation or quick inspection:
 ```bash
 # Status JSON
-curl -s -u admin:admin123 http://localhost:8181/nexus/service/local/syncer/status
+curl -s -u <user>:<password> http://localhost:8181/nexus/service/local/syncer/status
 
 # DLQ list (latest 50)
-curl -s -u admin:admin123 http://localhost:8181/nexus/service/local/syncer/dlq?limit=50
+curl -s -u <user>:<password> http://localhost:8181/nexus/service/local/syncer/dlq?limit=50
 
 # Retry a single DLQ item
-curl -s -u admin:admin123 -X POST \
+curl -s -u <user>:<password> -X POST \
   http://localhost:8181/nexus/service/local/syncer/dlq/123/retry
 
 # Retry all DLQ items
-curl -s -u admin:admin123 -X POST \
+curl -s -u <user>:<password> -X POST \
   http://localhost:8181/nexus/service/local/syncer/dlq/retry-all
 
 # Delete a single DLQ item
-curl -s -u admin:admin123 -X DELETE \
+curl -s -u <user>:<password> -X DELETE \
   http://localhost:8181/nexus/service/local/syncer/dlq/123
 
 # Clear DLQ
-curl -s -u admin:admin123 -X DELETE \
+curl -s -u <user>:<password> -X DELETE \
   http://localhost:8181/nexus/service/local/syncer/dlq
 ```
 
@@ -291,7 +300,7 @@ docker logs nexus2-source --since 5m 2>&1 | grep "sync-worker.*Nexus3HttpClient"
 
 ### Check Queue Status
 ```bash
-curl -s -u admin:admin123 http://localhost:8181/nexus/service/local/syncer/status | \
+curl -s -u <user>:<password> http://localhost:8181/nexus/service/local/syncer/status | \
     grep -oE 'pending.*|processing.*|dlq.*'
 ```
 
@@ -331,10 +340,10 @@ Use this checklist for every deployment:
 ./integration-test.sh
 
 # Monitor status
-watch -n 2 'curl -s -u admin:admin123 http://localhost:8181/nexus/service/local/syncer/status'
+watch -n 2 'curl -s -u <user>:<password> http://localhost:8181/nexus/service/local/syncer/status'
 
 # Check DLQ quickly
-curl -s -u admin:admin123 http://localhost:8181/nexus/service/local/syncer/dlq?limit=10
+curl -s -u <user>:<password> http://localhost:8181/nexus/service/local/syncer/dlq?limit=10
 
 # View sync logs
 docker logs nexus2-source --since 2m 2>&1 | grep -E "\>\>\>"

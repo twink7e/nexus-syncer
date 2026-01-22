@@ -6,6 +6,8 @@ import org.junit.Before;
 import org.junit.Test;
 
 import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 
 import static org.junit.Assert.*;
@@ -19,15 +21,16 @@ public class SqliteTaskQueueTest {
     private String dbPath;
 
     @Before
-    public void setUp() {
-        dbPath = System.getProperty("java.io.tmpdir") + "/test-queue-" + System.currentTimeMillis() + ".db";
+    public void setUp() throws Exception {
+        Path tempDir = Files.createTempDirectory("test-queue-");
+        dbPath = tempDir.toString();
         queue = new SqliteTaskQueue(dbPath);
     }
 
     @After
     public void tearDown() {
         queue.close();
-        new File(dbPath).delete();
+        deleteDir(new File(dbPath));
     }
 
     @Test
@@ -649,6 +652,22 @@ public class SqliteTaskQueueTest {
                 .status(SyncTask.STATUS_PENDING)
                 .build();
     }
-}
 
+    private void deleteDir(File dir) {
+        if (dir == null || !dir.exists()) {
+            return;
+        }
+        File[] files = dir.listFiles();
+        if (files != null) {
+            for (File file : files) {
+                if (file.isDirectory()) {
+                    deleteDir(file);
+                } else {
+                    file.delete();
+                }
+            }
+        }
+        dir.delete();
+    }
+}
 

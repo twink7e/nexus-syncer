@@ -508,6 +508,15 @@
             white-space: nowrap;
         }
 
+        .gav-cell {
+            font-family: "SF Mono", "Menlo", "Consolas", monospace;
+            font-size: 0.8em;
+            max-width: 220px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
         .error-cell {
             color: var(--error);
             font-size: 0.8em;
@@ -969,13 +978,72 @@
             </div>
         </div>
 
+        <div class="card details-card" id="successDetailsCard" style="display: none;">
+            <div class="details-header">
+                <div>
+                    <h3>成功任务详情</h3>
+                    <div class="subtitle">点击最近成功记录查看详情</div>
+                </div>
+                <div>
+                    <button class="btn btn-ghost btn-small" onclick="clearSuccessSelection()">收起</button>
+                </div>
+            </div>
+            <div class="details-grid">
+                <div class="detail-item">
+                    <span class="detail-label">ID</span>
+                    <span class="detail-value" id="successDetailId">-</span>
+                </div>
+                <div class="detail-item">
+                    <span class="detail-label">仓库</span>
+                    <span class="detail-value" id="successDetailRepo">-</span>
+                </div>
+                <div class="detail-item">
+                    <span class="detail-label">GroupId</span>
+                    <span class="detail-value" id="successDetailGroup">-</span>
+                </div>
+                <div class="detail-item">
+                    <span class="detail-label">ArtifactId</span>
+                    <span class="detail-value" id="successDetailArtifact">-</span>
+                </div>
+                <div class="detail-item">
+                    <span class="detail-label">版本</span>
+                    <span class="detail-value" id="successDetailVersion">-</span>
+                </div>
+                <div class="detail-item">
+                    <span class="detail-label">类型</span>
+                    <span class="detail-value" id="successDetailType">-</span>
+                </div>
+            </div>
+            <div class="detail-block">
+                <span class="detail-label">路径</span>
+                <span class="detail-mono" id="successDetailPath">-</span>
+            </div>
+            <div class="detail-block">
+                <span class="detail-label">目标</span>
+                <span class="detail-mono" id="successDetailTargets">-</span>
+            </div>
+            <div class="detail-block">
+                <span class="detail-label">完成时间</span>
+                <span class="detail-value" id="successDetailTime">-</span>
+            </div>
+            <div class="detail-actions">
+                <button class="btn btn-secondary btn-small" onclick="copySuccessPath()">复制路径</button>
+            </div>
+        </div>
+
         <div class="card">
             <div class="dlq-header">
                 <div>
                     <h3>最近成功同步</h3>
                     <div class="dlq-meta">
-                        <span>显示 <span id="successCount">0</span> 条</span>
+                        <span>显示 <span id="successVisible">0</span> / <span id="successCount">0</span> 条</span>
                         <span>最多展示 30 条</span>
+                    </div>
+                </div>
+                <div class="dlq-actions">
+                    <div class="search">
+                        <input id="successSearch" type="text" placeholder="搜索 ID / 仓库 / GAV / 路径 / 目标"
+                            oninput="renderSuccesses()" aria-label="成功任务搜索" />
                     </div>
                 </div>
             </div>
@@ -984,14 +1052,16 @@
                     <thead>
                         <tr>
                             <th>时间</th>
+                            <th>ID</th>
                             <th>仓库</th>
+                            <th>GAV</th>
                             <th>路径</th>
                             <th>目标</th>
                         </tr>
                     </thead>
                     <tbody id="successTable">
                         <tr>
-                            <td colspan="4" class="empty-state">加载中...</td>
+                            <td colspan="6" class="empty-state">加载中...</td>
                         </tr>
                     </tbody>
                 </table>
@@ -1056,6 +1126,7 @@
             successes: [],
             autoRefresh: true,
             selectedId: null,
+            successSelectedKey: null,
             filterRepo: 'all',
             statusTimer: null,
             dlqTimer: null
@@ -1144,26 +1215,168 @@
             renderSuccesses();
         }
 
+        function successKey(item) {
+            if (!item) return '';
+            if (item.id !== null && item.id !== undefined) {
+                return String(item.id);
+            }
+            const timestamp = item.timestamp ? String(item.timestamp) : '';
+            const repo = item.repositoryId ? String(item.repositoryId) : '';
+            const path = item.path ? String(item.path) : '';
+            return [timestamp, repo, path].join('|');
+        }
+
+        function formatGav(item) {
+            if (!item) return '';
+            const groupId = item.groupId || '';
+            const artifactId = item.artifactId || '';
+            const version = item.version || '';
+            if (groupId && artifactId && version) {
+                return groupId + ':' + artifactId + ':' + version;
+            }
+            if (artifactId && version) {
+                return artifactId + ':' + version;
+            }
+            if (groupId && artifactId) {
+                return groupId + ':' + artifactId;
+            }
+            return '';
+        }
+
+        function formatSuccessType(item) {
+            if (!item) return '-';
+            const classifier = item.classifier || '';
+            const extension = item.extension || '';
+            if (classifier && extension) {
+                return classifier + ' (' + extension + ')';
+            }
+            return classifier || extension || '-';
+        }
+
+        function hideSuccessDetails() {
+            STATE.successSelectedKey = null;
+            const card = document.getElementById('successDetailsCard');
+            if (card) {
+                card.style.display = 'none';
+            }
+        }
+
+        function selectSuccess(key) {
+            const selectedKey = String(key);
+            const item = STATE.successes.find(entry => successKey(entry) === selectedKey);
+            if (!item) return;
+
+            STATE.successSelectedKey = selectedKey;
+            const card = document.getElementById('successDetailsCard');
+            if (card) {
+                card.style.display = 'block';
+            }
+
+            document.getElementById('successDetailId').textContent =
+                item.id !== null && item.id !== undefined ? item.id : '-';
+            document.getElementById('successDetailRepo').textContent = item.repositoryId || '-';
+            document.getElementById('successDetailGroup').textContent = item.groupId || '-';
+            document.getElementById('successDetailArtifact').textContent = item.artifactId || '-';
+            document.getElementById('successDetailVersion').textContent = item.version || '-';
+            document.getElementById('successDetailType').textContent = formatSuccessType(item);
+            document.getElementById('successDetailPath').textContent = item.path || '-';
+            document.getElementById('successDetailTargets').textContent = item.targets || '-';
+            document.getElementById('successDetailTime').textContent =
+                item.timestamp ? new Date(item.timestamp).toLocaleString('zh-CN') : '-';
+
+            renderSuccesses();
+        }
+
+        function clearSuccessSelection() {
+            hideSuccessDetails();
+            renderSuccesses();
+        }
+
+        async function copySuccessPath() {
+            if (!STATE.successSelectedKey) return;
+            const item = STATE.successes.find(entry => successKey(entry) === STATE.successSelectedKey);
+            if (!item || !item.path) return;
+            try {
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    await navigator.clipboard.writeText(item.path);
+                } else {
+                    const textarea = document.createElement('textarea');
+                    textarea.value = item.path;
+                    document.body.appendChild(textarea);
+                    textarea.select();
+                    document.execCommand('copy');
+                    textarea.remove();
+                }
+                showToast('路径已复制');
+            } catch (e) {
+                console.error('Copy failed:', e);
+            }
+        }
+
         function renderSuccesses() {
             const tbody = document.getElementById('successTable');
+            const searchInput = document.getElementById('successSearch');
+            const query = searchInput ? searchInput.value.trim().toLowerCase() : '';
             if (!tbody) return;
 
-            if (STATE.successes.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="4" class="empty-state">暂无成功记录</td></tr>';
+            let items = STATE.successes.slice();
+            if (query) {
+                items = items.filter(item => {
+                    const idValue = item.id !== null && item.id !== undefined ? String(item.id) : '';
+                    const gav = formatGav(item);
+                    const fields = [
+                        idValue,
+                        item.repositoryId,
+                        item.path,
+                        item.targets,
+                        item.groupId,
+                        item.artifactId,
+                        item.version,
+                        gav,
+                        item.classifier,
+                        item.extension
+                    ];
+                    return fields.some(field => String(field || '').toLowerCase().includes(query));
+                });
+            }
+
+            const visibleCount = document.getElementById('successVisible');
+            if (visibleCount) {
+                visibleCount.textContent = items.length;
+            }
+
+            if (STATE.successSelectedKey) {
+                const stillExists = STATE.successes.some(item => successKey(item) === STATE.successSelectedKey);
+                const visibleExists = items.some(item => successKey(item) === STATE.successSelectedKey);
+                if (!stillExists || (query && !visibleExists)) {
+                    hideSuccessDetails();
+                }
+            }
+
+            if (items.length === 0) {
+                const message = STATE.successes.length === 0 ? '暂无成功记录' : '未找到匹配的任务';
+                tbody.innerHTML = `<tr><td colspan="6" class="empty-state">${message}</td></tr>`;
                 return;
             }
 
-            tbody.innerHTML = STATE.successes.map(item => {
+            tbody.innerHTML = items.map(item => {
+                const key = successKey(item);
+                const keyEscaped = escapeHtml(key);
                 const ts = Number(item.timestamp || 0);
                 const age = ts ? formatDuration(Date.now() - ts) : '-';
                 const timeTitle = ts ? new Date(ts).toLocaleString('zh-CN') : '-';
                 const repo = escapeHtml(item.repositoryId || '-');
+                const gav = formatGav(item);
+                const gavDisplay = gav ? escapeHtml(gav) : '-';
                 const path = item.path ? escapeHtml(item.path) : '-';
                 const targets = item.targets ? escapeHtml(item.targets) : '-';
+                const selectedClass = key === STATE.successSelectedKey ? 'selected' : '';
                 return `
-                    <tr>
+                    <tr class="${selectedClass}" onclick="selectSuccess('${keyEscaped}')">
                         <td class="time-cell" title="${timeTitle}">${age}</td>
+                        <td>${item.id !== null && item.id !== undefined ? item.id : '-'}</td>
                         <td>${repo}</td>
+                        <td class="gav-cell" title="${gavDisplay}">${gavDisplay}</td>
                         <td class="path-cell" title="${path}">${path}</td>
                         <td class="target-cell" title="${targets}">${targets}</td>
                     </tr>

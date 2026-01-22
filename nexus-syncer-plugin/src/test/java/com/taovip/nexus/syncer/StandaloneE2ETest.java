@@ -59,7 +59,7 @@ public class StandaloneE2ETest {
         target.setUrl(NEXUS3_URL);
         target.setRepositoryId("maven-releases");
         target.setUsername("admin");
-        target.setPassword("admin123");
+        target.setPassword("test-password");
         config.setTargets(Arrays.asList(target));
         
         // 1. Check Nexus 2 connectivity

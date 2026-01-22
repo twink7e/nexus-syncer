@@ -4,7 +4,6 @@ import com.taovip.nexus.syncer.config.SyncerConfig;
 import com.taovip.nexus.syncer.model.SyncTask;
 import com.taovip.nexus.syncer.queue.SqliteTaskQueue;
 import com.taovip.nexus.syncer.queue.TaskQueue;
-import com.taovip.nexus.syncer.rest.SyncerAdminResource;
 import com.taovip.nexus.syncer.sync.Nexus3HttpClient;
 import com.taovip.nexus.syncer.worker.SyncWorker;
 import org.junit.After;
@@ -64,7 +63,7 @@ public class ConcurrencyIT {
         target.setUrl(NEXUS3_URL);
         target.setRepositoryId("maven-releases");
         target.setUsername("admin");
-        target.setPassword("admin123");
+        target.setPassword("test-password");
         config.setTargets(Arrays.asList(target));
         
         // Configure source

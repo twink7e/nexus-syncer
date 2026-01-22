@@ -1,0 +1,24 @@
+<settings>
+    <servers>
+        <server>
+            <id>nexus2-snapshots</id>
+            <username>nexus2-user</username>
+            <password>CHANGE_ME</password>
+        </server>
+        <server>
+            <id>nexus2-releases</id>
+            <username>nexus2-user</username>
+            <password>CHANGE_ME</password>
+        </server>
+        <server>
+            <id>nexus3-snapshots</id>
+            <username>nexus3-user</username>
+            <password>CHANGE_ME</password>
+        </server>
+        <server>
+            <id>nexus3-releases</id>
+            <username>nexus3-user</username>
+            <password>CHANGE_ME</password>
+        </server>
+    </servers>
+</settings>
