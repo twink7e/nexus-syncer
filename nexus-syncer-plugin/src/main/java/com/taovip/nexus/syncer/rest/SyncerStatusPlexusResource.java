@@ -18,6 +18,7 @@ import org.sonatype.plexus.rest.resource.PathProtectionDescriptor;
 
 import javax.inject.Named;
 import javax.inject.Singleton;
+import java.util.List;
 import java.util.Locale;
 
 /**
@@ -64,6 +65,7 @@ public class SyncerStatusPlexusResource extends AbstractPlexusResource {
         TaskQueue taskQueue = SqliteTaskQueue.getInstance();
         TaskQueue.QueueStats queueStats = taskQueue.getStats();
         SyncProgressMonitor.SyncStats stats = SyncProgressMonitor.getInstance().getStats();
+        List<SyncProgressMonitor.SyncSuccess> recentSuccesses = SyncProgressMonitor.getInstance().getRecentSuccesses();
         
         long pending = queueStats.getPending();
         long processing = queueStats.getProcessing();
@@ -93,7 +95,7 @@ public class SyncerStatusPlexusResource extends AbstractPlexusResource {
         
         // Build response
         String json = buildStatusJson(pending, processing, dlq, synced, failed, progress,
-                ratePerMinute, etaMinutes, status, uptimeSeconds, dbSizeBytes);
+                ratePerMinute, etaMinutes, status, uptimeSeconds, dbSizeBytes, recentSuccesses);
         response.setStatus(Status.SUCCESS_OK);
         response.setEntity(new StringRepresentation(json, MediaType.APPLICATION_JSON));
         return json;
@@ -101,8 +103,9 @@ public class SyncerStatusPlexusResource extends AbstractPlexusResource {
 
     private String buildStatusJson(long pending, long processing, long dlq, long synced, long failed,
                                    double progress, double ratePerMinute, double etaMinutes,
-                                   String status, long uptimeSeconds, long dbSizeBytes) {
-        StringBuilder json = new StringBuilder(256);
+                                   String status, long uptimeSeconds, long dbSizeBytes,
+                                   List<SyncProgressMonitor.SyncSuccess> recentSuccesses) {
+        StringBuilder json = new StringBuilder(512);
         json.append('{')
             .append("\"pending\":").append(pending).append(',')
             .append("\"processing\":").append(processing).append(',')
@@ -114,8 +117,39 @@ public class SyncerStatusPlexusResource extends AbstractPlexusResource {
             .append("\"etaMinutes\":").append(etaMinutes >= 0 ? formatDouble(etaMinutes) : "null").append(',')
             .append("\"status\":\"").append(escapeJson(status)).append("\",")
             .append("\"uptimeSeconds\":").append(uptimeSeconds).append(',')
-            .append("\"dbSizeBytes\":").append(dbSizeBytes)
+            .append("\"dbSizeBytes\":").append(dbSizeBytes).append(',')
+            .append("\"recentSuccesses\":").append(buildRecentSuccessesJson(recentSuccesses))
             .append('}');
+        return json.toString();
+    }
+
+    private String buildRecentSuccessesJson(List<SyncProgressMonitor.SyncSuccess> recentSuccesses) {
+        if (recentSuccesses == null || recentSuccesses.isEmpty()) {
+            return "[]";
+        }
+
+        StringBuilder json = new StringBuilder(256);
+        json.append('[');
+        int count = 0;
+        for (SyncProgressMonitor.SyncSuccess success : recentSuccesses) {
+            if (success == null) {
+                continue;
+            }
+            if (count >= 30) {
+                break;
+            }
+            if (count > 0) {
+                json.append(',');
+            }
+            json.append('{')
+                .append("\"repositoryId\":\"").append(escapeJson(success.getRepositoryId())).append("\",")
+                .append("\"path\":\"").append(escapeJson(success.getPath())).append("\",")
+                .append("\"targets\":\"").append(escapeJson(success.getTargets())).append("\",")
+                .append("\"timestamp\":").append(success.getTimestamp())
+                .append('}');
+            count++;
+        }
+        json.append(']');
         return json.toString();
     }
 

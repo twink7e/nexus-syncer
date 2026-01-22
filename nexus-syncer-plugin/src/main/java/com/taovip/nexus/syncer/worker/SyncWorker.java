@@ -25,6 +25,8 @@ import java.net.URI;
 import java.net.URISyntaxException;
 import java.net.URL;
 import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -218,10 +220,12 @@ public class SyncWorker {
             // Push to all matching targets
             log.info(">>> Targets configured: {}", config.getTargets() != null ? config.getTargets().size() : 0);
             boolean allSuccess = true;
+            List<String> targetLabels = new ArrayList<>();
             for (SyncerConfig.TargetConfig target : config.getTargets()) {
                 // Check if repository matches target
                 if (shouldSyncToTarget(repoId, target)) {
                     String targetRepoId = getTargetRepository(repoId, target);
+                    targetLabels.add(formatTargetLabel(target, targetRepoId));
                     log.info(">>> Syncing {} -> {} (target: {})", repoId, targetRepoId, target.getName());
                     boolean success = httpClient.pushMavenArtifact(target, artifact, targetRepoId);
                     if (!success) {
@@ -233,7 +237,7 @@ public class SyncWorker {
             if (allSuccess) {
                 taskQueue.complete(task);
                 if (progressMonitor != null) {
-                    progressMonitor.recordSuccess();
+                    progressMonitor.recordSuccess(repoId, path, targetLabels);
                 }
                 log.info("Synced: {}/{}", repoId, path);
             } else {
@@ -334,6 +338,23 @@ public class SyncWorker {
     private String getStorageRoot() {
         String workDir = ConfigLoader.getInstance().getWorkDir();
         return workDir + "/storage";
+    }
+
+    private String formatTargetLabel(SyncerConfig.TargetConfig target, String targetRepoId) {
+        if (target == null) {
+            return targetRepoId != null ? targetRepoId : "target";
+        }
+        String base = target.getName();
+        if (base == null || base.trim().isEmpty()) {
+            base = target.getUrl();
+        }
+        if (base == null || base.trim().isEmpty()) {
+            base = "target";
+        }
+        if (targetRepoId == null || targetRepoId.trim().isEmpty()) {
+            return base;
+        }
+        return base + "/" + targetRepoId;
     }
 
     private File resolveLocalStorageFile(String repoId, String requestPath) {

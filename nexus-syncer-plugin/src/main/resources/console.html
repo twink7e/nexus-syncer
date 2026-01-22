@@ -517,6 +517,21 @@
             white-space: nowrap;
         }
 
+        .time-cell {
+            font-size: 0.8em;
+            color: var(--muted);
+            white-space: nowrap;
+        }
+
+        .target-cell {
+            font-size: 0.8em;
+            color: var(--muted);
+            max-width: 220px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
         .btn {
             padding: 8px 14px;
             border: none;
@@ -957,6 +972,35 @@
         <div class="card">
             <div class="dlq-header">
                 <div>
+                    <h3>最近成功同步</h3>
+                    <div class="dlq-meta">
+                        <span>显示 <span id="successCount">0</span> 条</span>
+                        <span>最多展示 30 条</span>
+                    </div>
+                </div>
+            </div>
+            <div class="table-wrap" id="successContent">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>时间</th>
+                            <th>仓库</th>
+                            <th>路径</th>
+                            <th>目标</th>
+                        </tr>
+                    </thead>
+                    <tbody id="successTable">
+                        <tr>
+                            <td colspan="4" class="empty-state">加载中...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="dlq-header">
+                <div>
                     <h3>失败任务 (DLQ)</h3>
                     <div class="dlq-meta">
                         <span>当前 <span id="dlqCount">0</span> 条</span>
@@ -1009,6 +1053,7 @@
         const BASE_URL = './';
         const STATE = {
             tasks: [],
+            successes: [],
             autoRefresh: true,
             selectedId: null,
             filterRepo: 'all',
@@ -1086,9 +1131,44 @@
                 if (healthNote) {
                     healthNote.textContent = 'DLQ ' + dlq + ' / 失败 ' + failed;
                 }
+
+                updateSuccesses(data.recentSuccesses);
             } catch (e) {
                 console.error('Failed to fetch status:', e);
             }
+        }
+
+        function updateSuccesses(items) {
+            STATE.successes = Array.isArray(items) ? items : [];
+            document.getElementById('successCount').textContent = STATE.successes.length;
+            renderSuccesses();
+        }
+
+        function renderSuccesses() {
+            const tbody = document.getElementById('successTable');
+            if (!tbody) return;
+
+            if (STATE.successes.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="4" class="empty-state">暂无成功记录</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = STATE.successes.map(item => {
+                const ts = Number(item.timestamp || 0);
+                const age = ts ? formatDuration(Date.now() - ts) : '-';
+                const timeTitle = ts ? new Date(ts).toLocaleString('zh-CN') : '-';
+                const repo = escapeHtml(item.repositoryId || '-');
+                const path = item.path ? escapeHtml(item.path) : '-';
+                const targets = item.targets ? escapeHtml(item.targets) : '-';
+                return `
+                    <tr>
+                        <td class="time-cell" title="${timeTitle}">${age}</td>
+                        <td>${repo}</td>
+                        <td class="path-cell" title="${path}">${path}</td>
+                        <td class="target-cell" title="${targets}">${targets}</td>
+                    </tr>
+                `;
+            }).join('');
         }
 
         async function fetchDlq() {

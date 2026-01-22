@@ -109,6 +109,7 @@ Console:
 ```
 http://<nexus2>/nexus/service/local/syncer/console
 ```
+Includes a "recent successes" table for the latest synced artifacts.
 
 Key endpoints:
 - `GET /service/local/syncer/status`
@@ -117,6 +118,8 @@ Key endpoints:
 - `POST /service/local/syncer/dlq/retry-all`
 - `DELETE /service/local/syncer/dlq/{id}`
 - `DELETE /service/local/syncer/dlq`
+
+`/syncer/status` includes a `recentSuccesses` array (latest entries, most recent first).
 
 ## Scripts
 

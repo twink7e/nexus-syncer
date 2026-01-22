@@ -7,6 +7,10 @@ import org.slf4j.LoggerFactory;
 
 import javax.inject.Named;
 import javax.inject.Singleton;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.List;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
@@ -25,13 +29,16 @@ public class SyncProgressMonitor {
     
     // Static singleton instance
     private static volatile SyncProgressMonitor INSTANCE;
-    
+
+    private static final int RECENT_SUCCESS_LIMIT = 50;
+
     private final TaskQueue taskQueue;
     private final ScheduledExecutorService scheduler;
     private final AtomicLong totalSynced = new AtomicLong(0);
     private final AtomicLong totalFailed = new AtomicLong(0);
     private final AtomicLong lastCheckPending = new AtomicLong(0);
     private final long startTime;
+    private final Deque<SyncSuccess> recentSuccesses = new ArrayDeque<>();
     
     /**
      * Get the singleton instance (lazy initialization)
@@ -96,6 +103,36 @@ public class SyncProgressMonitor {
     public void recordSuccess() {
         totalSynced.incrementAndGet();
     }
+
+    /**
+     * Record a successful sync with task details.
+     */
+    public void recordSuccess(String repositoryId, String path, List<String> targets) {
+        totalSynced.incrementAndGet();
+        if (repositoryId == null && path == null) {
+            return;
+        }
+
+        String targetLabel = null;
+        if (targets != null && !targets.isEmpty()) {
+            StringBuilder joined = new StringBuilder();
+            for (int i = 0; i < targets.size(); i++) {
+                if (i > 0) {
+                    joined.append(", ");
+                }
+                joined.append(targets.get(i));
+            }
+            targetLabel = joined.toString();
+        }
+
+        SyncSuccess success = new SyncSuccess(repositoryId, path, targetLabel, System.currentTimeMillis());
+        synchronized (recentSuccesses) {
+            recentSuccesses.addFirst(success);
+            while (recentSuccesses.size() > RECENT_SUCCESS_LIMIT) {
+                recentSuccesses.removeLast();
+            }
+        }
+    }
     
     /**
      * Record a failed sync
@@ -120,6 +157,15 @@ public class SyncProgressMonitor {
             totalFailed.get(),
             avgPerSecond
         );
+    }
+
+    /**
+     * Get recent successful syncs (most recent first).
+     */
+    public List<SyncSuccess> getRecentSuccesses() {
+        synchronized (recentSuccesses) {
+            return new ArrayList<>(recentSuccesses);
+        }
     }
     
     private void logProgress() {
@@ -182,5 +228,27 @@ public class SyncProgressMonitor {
             return String.format("SyncStats{pending=%d, processing=%d, synced=%d, failed=%d, dlq=%d, rate=%.2f/s}",
                 pending, processing, totalSynced, totalFailed, dlq, avgPerSecond);
         }
+    }
+
+    /**
+     * Recent success record for UI.
+     */
+    public static class SyncSuccess {
+        private final String repositoryId;
+        private final String path;
+        private final String targets;
+        private final long timestamp;
+
+        public SyncSuccess(String repositoryId, String path, String targets, long timestamp) {
+            this.repositoryId = repositoryId;
+            this.path = path;
+            this.targets = targets;
+            this.timestamp = timestamp;
+        }
+
+        public String getRepositoryId() { return repositoryId; }
+        public String getPath() { return path; }
+        public String getTargets() { return targets; }
+        public long getTimestamp() { return timestamp; }
     }
 }

@@ -103,6 +103,7 @@ http://nexus2:8081/nexus/service/local/syncer/console
 ```
 
 提供可视化界面，实时显示同步进度和 DLQ 管理。
+包含最近成功同步记录列表。
 
 ## 项目结构
 

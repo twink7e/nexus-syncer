@@ -109,6 +109,7 @@ syncer:
 ```
 http://<nexus2>/nexus/service/local/syncer/console
 ```
+包含“最近成功同步”列表，展示最新同步记录。
 
 常用接口：
 - `GET /service/local/syncer/status`
@@ -117,6 +118,8 @@ http://<nexus2>/nexus/service/local/syncer/console
 - `POST /service/local/syncer/dlq/retry-all`
 - `DELETE /service/local/syncer/dlq/{id}`
 - `DELETE /service/local/syncer/dlq`
+
+`/syncer/status` 会包含 `recentSuccesses` 数组（最新记录，按时间倒序）。
 
 ## 脚本与工具
 
